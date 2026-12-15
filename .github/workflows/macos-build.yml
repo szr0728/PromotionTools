@@ -1,0 +1,113 @@
+name: macOS Build
+
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write # 推 tag 时需要创建 / 更新 Release
+
+concurrency:
+  group: macos-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_NAME: "宣传工具箱"
+  ZIP_NAME: "xuanchuan-toolbox-macos-universal.zip"
+
+jobs:
+  macos:
+    name: 构建 macOS 通用包
+    runs-on: macos-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装与 go.mod 一致的 Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # 前端是原生 HTML（wails.json 里 frontend:install / frontend:build 为空），
+      # 所以这里不装 Node、不跑 npm，wails 会直接把 frontend 嵌进二进制。
+      - name: 安装 Wails CLI
+        run: |
+          set -euo pipefail
+          WAILS_VERSION="$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
+          echo "Wails CLI 版本: ${WAILS_VERSION}"
+          go install "github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: 构建 darwin/universal
+        env:
+          CGO_ENABLED: "1"
+        run: wails build -platform darwin/universal -clean
+
+      # wails v2 的 .app 目录名取自 wails.json 的 name（xuanchuan-toolbox），
+      # 而 bundle 内的可执行文件名取自 outputfilename（宣传工具箱）。
+      # 这里把目录名改成中文，Finder 里显示的就是「宣传工具箱」。
+      - name: 修正 .app 名称
+        run: |
+          set -eo pipefail
+          APP="build/bin/${APP_NAME}.app"
+          BUILT="$(ls -d build/bin/*.app 2>/dev/null | head -n 1 || true)"
+          if [ -z "$BUILT" ]; then
+            echo "没有在 build/bin 下找到 .app"
+            ls -la build/bin
+            exit 1
+          fi
+          echo "构建产物: $BUILT"
+          if [ "$BUILT" != "$APP" ]; then mv "$BUILT" "$APP"; fi
+          ls -ld "$APP"
+
+      # 没有 Apple 开发者证书，做 ad-hoc 签名；
+      # 否则 Apple Silicon 上会直接报「已损坏，无法打开」。
+      - name: ad-hoc 签名
+        run: |
+          set -euo pipefail
+          APP="build/bin/${APP_NAME}.app"
+          test -d "$APP"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign --display --verbose=2 "$APP"
+
+      - name: 打包 zip 与校验和
+        run: |
+          set -euo pipefail
+          ditto -c -k --sequesterRsrc --keepParent "build/bin/${APP_NAME}.app" "${ZIP_NAME}"
+          shasum -a 256 "${ZIP_NAME}" | tee "${ZIP_NAME}.sha256"
+          ls -lh "${ZIP_NAME}"
+
+      - name: 上传 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xuanchuan-toolbox-macos-universal
+          path: |
+            ${{ env.ZIP_NAME }}
+            ${{ env.ZIP_NAME }}.sha256
+          if-no-files-found: error
+
+      - name: 创建 Release（仅 v* tag）
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            ${{ env.ZIP_NAME }}
+            ${{ env.ZIP_NAME }}.sha256
+          body: |
+            ### macOS 安装
+
+            1. 下载 `xuanchuan-toolbox-macos-universal.zip` 并解压；
+            2. 把解压出来的「宣传工具箱.app」拖进「应用程序」；
+            3. 首次打开会被 Gatekeeper 拦住（提示来源不明或「已损坏」），
+               在 Finder 里右键图标选「打开」再点「打开」，或执行 `xattr -cr /Applications/宣传工具箱.app`。
+
+            这个包是 ad-hoc 签名、未做公证，上述提示属预期行为。

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "xuanchuan-toolbox",
+  "outputfilename": "宣传工具箱",
+  "frontend:install": "",
+  "frontend:build": "",
+  "frontend:dev:watcher": "",
+  "info": {
+    "productName": "宣传工具箱",
+    "productVersion": "0.1.0",
+    "comments": "模块化宣传工具箱（UI 骨架）"
+  }
+}

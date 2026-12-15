@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>宣传工具箱</title>
+  <script>
+    try {
+      if (localStorage.getItem('toolbox.sidebar.collapsed') === '1') {
+        document.documentElement.classList.add('is-collapsed');
+      }
+    } catch (error) {
+      /* localStorage 不可用时保持默认展开 */
+    }
+  </script>
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+  <div class="app-frame">
+    <header class="titlebar" id="titlebar">
+      <div class="titlebar-brand">
+        <span class="titlebar-mark" aria-hidden="true">工</span>
+        <span class="titlebar-name">宣传工具箱</span>
+      </div>
+
+      <div class="titlebar-controls">
+        <button class="win-btn" id="winMin" type="button" aria-label="最小化" title="最小化">
+          <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5h6" /></svg>
+        </button>
+        <button class="win-btn" id="winMax" type="button" aria-label="最大化" title="最大化">
+          <svg class="icon-max" viewBox="0 0 10 10" aria-hidden="true"><rect x="2.2" y="2.2" width="5.6" height="5.6" rx="1.1" /></svg>
+          <svg class="icon-restore is-hidden" viewBox="0 0 10 10" aria-hidden="true"><rect x="1.9" y="3.3" width="4.8" height="4.8" rx="1" /><path d="M3.6 3.3V1.9h4.5v4.4H6.7" /></svg>
+        </button>
+        <button class="win-btn is-close" id="winClose" type="button" aria-label="关闭" title="关闭">
+          <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.4 2.4l5.2 5.2M7.6 2.4l-5.2 5.2" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="shell">
+      <aside class="sidebar" aria-label="侧边栏">
+        <div class="sidebar-head">
+          <div class="sidebar-brand">
+            <div class="brand-mark" aria-hidden="true">工</div>
+            <div class="brand-text">
+              <h1>宣传工具箱</h1>
+              <p>模块化桌面工具集</p>
+            </div>
+          </div>
+        </div>
+
+        <nav class="nav" id="categoryNav" aria-label="工具分类"></nav>
+
+        <div class="sidebar-foot">
+          <button class="side-btn" id="settingsBtn" type="button" title="设置">
+            <span class="side-icon" aria-hidden="true">设</span>
+            <span class="side-label">设置</span>
+          </button>
+          <button class="side-btn" id="aboutBtn" type="button" title="关于">
+            <span class="side-icon" aria-hidden="true">i</span>
+            <span class="side-label">关于</span>
+          </button>
+          <span class="version" id="versionText">v0.1.0 · UI 骨架</span>
+        </div>
+      </aside>
+
+      <main class="main">
+        <section class="view" id="toolsView" aria-label="工具列表">
+          <header class="content-head">
+            <div class="head-text">
+              <h2 id="categoryName">—</h2>
+              <p id="categoryNote"></p>
+            </div>
+            <span class="count-chip"><b id="moduleCount">0</b> 个工具</span>
+          </header>
+
+          <section class="grid" id="moduleGrid"></section>
+          <p class="empty-hint" id="emptyHint" hidden>该分类下还没有工具，后续会陆续加入。</p>
+          <p class="main-foot">公众号尾缀已可用，其余模块仍在开发中</p>
+        </section>
+
+        <section class="view" id="suffixView" aria-label="公众号尾缀" hidden>
+          <header class="content-head">
+            <div class="head-text">
+              <button class="back-btn" id="suffixBack" type="button">‹ 工具列表</button>
+              <h2>公众号尾缀</h2>
+              <p>插入时按当前内容生成富文本；文字、日期、数字、图片都在「设置」页签里改</p>
+            </div>
+            <div class="module-tabs" role="tablist" aria-label="公众号尾缀页签">
+              <button class="module-tab is-active" id="tabInsert" type="button" role="tab" aria-selected="true">插入</button>
+              <button class="module-tab" id="tabSettings" type="button" role="tab" aria-selected="false">设置</button>
+            </div>
+          </header>
+
+          <section class="module-pane" id="suffixInsertPane" aria-label="插入">
+            <div class="segment-grid" id="segmentList"></div>
+
+            <div class="copy-all-bar">
+              <div class="copy-all-text">
+                <strong>一键全插</strong>
+                <p id="orderHint">按当前顺序一次复制全部内容</p>
+              </div>
+              <button class="primary-btn copy-all-btn" id="copyAllBtn" type="button">复制全部</button>
+            </div>
+
+            <p class="main-foot">复制后在公众号编辑器正文里粘贴；图片与内联样式随剪贴板一起带入，无需再调格式</p>
+          </section>
+
+          <section class="module-pane is-form" id="suffixSettingsPane" aria-label="设置" hidden>
+            <div class="settings-scroll" id="settingsScroll">
+              <div class="config-bar">
+                <div class="config-text">
+                  <strong>模板配置</strong>
+                  <p>改动保存在本机，换机器时用「导出 / 导入」迁移整套模板</p>
+                </div>
+                <div class="config-actions">
+                  <button class="ghost-btn" id="cfgExport" type="button">导出配置</button>
+                  <button class="ghost-btn" id="cfgImport" type="button">导入配置</button>
+                </div>
+              </div>
+
+              <div class="field-groups" id="fieldGroups"></div>
+
+              <section class="field-card">
+                <header class="field-card-head">
+                  <h3>一键全插顺序</h3>
+                  <p>决定点「复制全部」时三段内容的先后</p>
+                </header>
+                <div class="order-list" id="orderList"></div>
+              </section>
+
+              <p class="form-foot">保存后「插入」页签立即使用新内容，图片会随剪贴板一起带入</p>
+            </div>
+
+            <footer class="save-bar">
+              <span class="save-status" id="saveStatus" data-state="saved">当前内容已保存</span>
+              <div class="save-actions">
+                <button class="ghost-btn" id="tplReset" type="button">恢复默认</button>
+                <button class="primary-btn is-small" id="tplSave" type="button">保存</button>
+              </div>
+            </footer>
+          </section>
+        </section>
+
+        <section class="view" id="settingsView" aria-label="设置" hidden>
+          <header class="content-head">
+            <div class="head-text">
+              <h2>设置</h2>
+              <p>这里只放应用级别的设置，公众号尾缀的内容在模块页的「设置」页签里</p>
+            </div>
+          </header>
+
+          <div class="settings-list">
+            <div class="setting-row">
+              <div class="row-text">
+                <strong>配置保存位置</strong>
+                <p>%APPDATA%\宣传工具箱\config.json</p>
+              </div>
+              <span class="row-pill">本机</span>
+            </div>
+
+            <button class="setting-row is-link" id="settingsAboutBtn" type="button">
+              <div class="row-text">
+                <strong>关于</strong>
+                <p>查看名称、版本与简介</p>
+              </div>
+              <span class="row-arrow" aria-hidden="true">›</span>
+            </button>
+          </div>
+
+          <p class="main-foot">模块内的内容与顺序请到对应模块页调整</p>
+        </section>
+      </main>
+    </div>
+
+    <button class="sidebar-toggle" id="collapseBtn" type="button" aria-controls="categoryNav" aria-expanded="true" aria-label="收起侧边栏" title="收起侧边栏">
+      <span class="collapse-icon" aria-hidden="true">‹</span>
+    </button>
+  </div>
+
+  <div class="modal-backdrop" id="aboutModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle" tabindex="-1">
+      <div class="modal-head">
+        <div class="brand-mark modal-mark" aria-hidden="true">工</div>
+        <div class="modal-title">
+          <h3 id="aboutTitle">宣传工具箱</h3>
+          <span class="modal-version" id="aboutVersion">v0.1.0</span>
+        </div>
+        <button class="modal-close" id="aboutClose" type="button" aria-label="关闭关于对话框">×</button>
+      </div>
+
+      <p class="modal-desc" id="aboutDesc">把公众号与图片处理里重复的宣传活儿收进一个桌面工具盒，模块化扩展，用到哪个开哪个。</p>
+
+      <div class="modal-meta">
+        <div><span>版本</span><b id="aboutMetaVersion">0.1.0</b></div>
+        <div><span>技术栈</span><b id="aboutRuntime">Go + Wails · WebView2</b></div>
+        <div><span>状态</span><b>公众号尾缀可用 · 其余开发中</b></div>
+      </div>
+
+      <button class="primary-btn" id="aboutOk" type="button">知道了</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="discardModal" hidden>
+    <div class="modal is-compact" role="dialog" aria-modal="true" aria-labelledby="discardTitle" tabindex="-1">
+      <div class="modal-head">
+        <div class="brand-mark modal-mark" aria-hidden="true">!</div>
+        <div class="modal-title">
+          <h3 id="discardTitle">还有未保存的改动</h3>
+        </div>
+      </div>
+
+      <p class="modal-desc">放弃后这一页会回到上次保存的内容。</p>
+
+      <div class="modal-actions">
+        <button class="ghost-btn" id="discardStay" type="button">继续编辑</button>
+        <button class="primary-btn is-small" id="discardLeave" type="button">放弃改动</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
