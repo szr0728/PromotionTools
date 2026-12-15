@@ -11,8 +11,10 @@ on:
 permissions:
   contents: write # 推 tag 时需要创建 / 更新 Release
 
+# 同一分支 / tag 只保留最新一次：新的 push 会取消排队中的旧 run 和正在跑的旧 run，
+# 避免重复排队白占 runner 槽位（arm64 池紧张时尤其明显）。
 concurrency:
-  group: macos-build-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -22,7 +24,16 @@ env:
 jobs:
   macos:
     name: 构建 macOS 通用包
-    runs-on: macos-latest
+    # 走 Intel（x64）标准 runner，绕开被打爆的 macOS arm64 池。
+    # 核实来源：actions/runner-images README 的 Available Images 表（2026-12）。
+    #   - macos-13 / macos-14 已不在表中（已下线，写了会因无匹配 runner 直接失败）
+    #   - 现行 Intel 标准标签：macos-15-intel、macos-26-intel（-large/-xlarge 是付费大规格，勿用）
+    #   - 现行 arm64 标准标签：macos-latest、macos-15、macos-26
+    # 若本标签也排不上，备选（二者择一，注释切换）：
+    #   runs-on: macos-26-intel
+    #   runs-on: macos-15
+    runs-on: macos-15-intel
+    timeout-minutes: 20
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -43,6 +54,12 @@ jobs:
           go install "github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
+      # Intel runner 上 universal 的可行性：amd64 侧原生编译，arm64 侧是 cgo 交叉编译，
+      # Xcode CLT 的 SDK 同时包含两个架构，wails 内部用 lipo 合成，正常情况下可用。
+      # 已知风险是某一侧（通常是 arm64）链接失败，或 SDK 最低部署版本告警。
+      # 真踩到时不要硬扛，改下面这条命令走单架构 amd64，并把 ZIP_NAME 里的 universal 去掉：
+      # Rosetta 2 可在 Apple Silicon 上运行 amd64 包（用户首次打开会提示安装 Rosetta）。
+      #   run: wails build -platform darwin/amd64 -clean
       - name: 构建 darwin/universal
         env:
           CGO_ENABLED: "1"
