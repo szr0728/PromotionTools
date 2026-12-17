@@ -1,4 +1,4 @@
-name: macOS Build
+name: 构建与发布
 
 on:
   push:
@@ -19,7 +19,8 @@ concurrency:
 
 env:
   APP_NAME: "宣传工具箱"
-  ZIP_NAME: "xuanchuan-toolbox-macos-universal.zip"
+  MAC_ZIP: "xuanchuan-toolbox-macos-universal.zip"
+  WIN_ZIP: "xuanchuan-toolbox-windows-amd64.zip"
 
 jobs:
   macos:
@@ -57,7 +58,7 @@ jobs:
       # Intel runner 上 universal 的可行性：amd64 侧原生编译，arm64 侧是 cgo 交叉编译，
       # Xcode CLT 的 SDK 同时包含两个架构，wails 内部用 lipo 合成，正常情况下可用。
       # 已知风险是某一侧（通常是 arm64）链接失败，或 SDK 最低部署版本告警。
-      # 真踩到时不要硬扛，改下面这条命令走单架构 amd64，并把 ZIP_NAME 里的 universal 去掉：
+      # 真踩到时不要硬扛，改下面这条命令走单架构 amd64，并把 MAC_ZIP 里的 universal 去掉：
       # Rosetta 2 可在 Apple Silicon 上运行 amd64 包（用户首次打开会提示安装 Rosetta）。
       #   run: wails build -platform darwin/amd64 -clean
       - name: 构建 darwin/universal
@@ -96,35 +97,118 @@ jobs:
       - name: 打包 zip 与校验和
         run: |
           set -euo pipefail
-          ditto -c -k --sequesterRsrc --keepParent "build/bin/${APP_NAME}.app" "${ZIP_NAME}"
-          shasum -a 256 "${ZIP_NAME}" | tee "${ZIP_NAME}.sha256"
-          ls -lh "${ZIP_NAME}"
+          ditto -c -k --sequesterRsrc --keepParent "build/bin/${APP_NAME}.app" "${MAC_ZIP}"
+          shasum -a 256 "${MAC_ZIP}" | tee "${MAC_ZIP}.sha256"
+          ls -lh "${MAC_ZIP}"
 
       - name: 上传 artifact
         uses: actions/upload-artifact@v4
         with:
           name: xuanchuan-toolbox-macos-universal
           path: |
-            ${{ env.ZIP_NAME }}
-            ${{ env.ZIP_NAME }}.sha256
+            ${{ env.MAC_ZIP }}
+            ${{ env.MAC_ZIP }}.sha256
           if-no-files-found: error
 
-      - name: 创建 Release（仅 v* tag）
-        if: startsWith(github.ref, 'refs/tags/v')
+  windows:
+    name: 构建 Windows 安装包
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装与 go.mod 一致的 Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # 前端同样是原生 HTML，不装 Node、不跑 npm。
+      - name: 安装 Wails CLI
+        run: |
+          $ver = (go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)
+          Write-Host "Wails CLI 版本: $ver"
+          go install "github.com/wailsapp/wails/v2/cmd/wails@$ver"
+          Add-Content -Path $env:GITHUB_PATH -Value "$(go env GOPATH)\bin"
+
+      # Windows 侧是纯 Go 构建（WebView2 通过 go-webview2 调用，编译期不需要运行时），
+      # 产物名由 wails.json 的 outputfilename 固定为「宣传工具箱.exe」。
+      - name: 构建 windows/amd64
+        run: wails build -platform windows/amd64 -clean
+
+      # 用系统自带的 bsdtar（tar.exe）打 zip：它会以 UTF-8 记录中文文件名，
+      # 避免 Compress-Archive 在中文名上踩编码坑。
+      - name: 打包 zip 与校验和
+        run: |
+          $exe = "build/bin/$env:APP_NAME.exe"
+          if (-not (Test-Path $exe)) { throw "没有找到 $exe" }
+          tar -a -c -f "$env:WIN_ZIP" -C build/bin "$env:APP_NAME.exe"
+          $hash = (Get-FileHash "$env:WIN_ZIP" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $env:WIN_ZIP" | Out-File -FilePath "$env:WIN_ZIP.sha256" -Encoding ascii
+          Get-Item "$env:WIN_ZIP" | Select-Object Name, Length
+          Get-Content "$env:WIN_ZIP.sha256"
+
+      - name: 上传 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xuanchuan-toolbox-windows-amd64
+          path: |
+            ${{ env.WIN_ZIP }}
+            ${{ env.WIN_ZIP }}.sha256
+          if-no-files-found: error
+
+  release:
+    name: 发布 Release
+    # 两个平台的包都构建成功才发布，不做残缺 Release。
+    needs: [macos, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下载 macOS 产物
+        uses: actions/download-artifact@v4
+        with:
+          name: xuanchuan-toolbox-macos-universal
+          path: dist
+
+      - name: 下载 Windows 产物
+        uses: actions/download-artifact@v4
+        with:
+          name: xuanchuan-toolbox-windows-amd64
+          path: dist
+
+      - name: 列出待发布文件
+        run: ls -lh dist
+
+      - name: 创建 / 更新 Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
           generate_release_notes: true
           files: |
-            ${{ env.ZIP_NAME }}
-            ${{ env.ZIP_NAME }}.sha256
+            dist/*.zip
+            dist/*.sha256
           body: |
-            ### macOS 安装
+            ### 安装包
 
-            1. 下载 `xuanchuan-toolbox-macos-universal.zip` 并解压；
-            2. 把解压出来的「宣传工具箱.app」拖进「应用程序」；
-            3. 首次打开会被 Gatekeeper 拦住（提示来源不明或「已损坏」），
-               在 Finder 里右键图标选「打开」再点「打开」，或执行 `xattr -cr /Applications/宣传工具箱.app`。
+            | 平台 | 文件 |
+            | --- | --- |
+            | Windows 10 / 11（x64） | `xuanchuan-toolbox-windows-amd64.zip` |
+            | macOS（Intel + Apple Silicon 通用） | `xuanchuan-toolbox-macos-universal.zip` |
 
-            这个包是 ad-hoc 签名、未做公证，上述提示属预期行为。
+            同名 `.sha256` 是对应安装包的 SHA256 校验值，可用 `sha256sum -c` 或 `certutil -hashfile` 核对。
+
+            #### Windows
+
+            1. 解压后双击「宣传工具箱.exe」；
+            2. 若弹出「Windows 已保护你的电脑」（SmartScreen），点「更多信息」→「仍要运行」；
+            3. 免安装，首次启动自动生成配置文件。
+
+            #### macOS
+
+            1. 解压后把「宣传工具箱.app」拖进「应用程序」；
+            2. 首次打开会被 Gatekeeper 拦住（提示来源不明或「已损坏」），
+               在访达里右键图标选「打开」再点「打开」，或执行 `xattr -cr /Applications/宣传工具箱.app`。
+
+            macOS 包是 ad-hoc 签名、未做公证，上述提示属预期行为。
