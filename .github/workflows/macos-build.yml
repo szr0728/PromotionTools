@@ -137,17 +137,31 @@ jobs:
       - name: 构建 windows/amd64
         run: wails build -platform windows/amd64 -clean
 
-      # 用系统自带的 bsdtar（tar.exe）打 zip：它会以 UTF-8 记录中文文件名，
-      # 避免 Compress-Archive 在中文名上踩编码坑。
+      # 不用 tar/Compress-Archive：
+      #   - runner 上 tar.exe 的来源不确定，Git 自带的 GNU tar 不支持 -a 生成 zip（会 0 秒退出 1）
+      #   - Compress-Archive 在中文文件名上有编码坑
+      # 直接用 .NET ZipFile：不依赖 PATH、条目名按 UTF-8 写入，中文名不会乱码。
       - name: 打包 zip 与校验和
         run: |
-          $exe = "build/bin/$env:APP_NAME.exe"
-          if (-not (Test-Path $exe)) { throw "没有找到 $exe" }
-          tar -a -c -f "$env:WIN_ZIP" -C build/bin "$env:APP_NAME.exe"
-          $hash = (Get-FileHash "$env:WIN_ZIP" -Algorithm SHA256).Hash.ToLower()
-          "$hash  $env:WIN_ZIP" | Out-File -FilePath "$env:WIN_ZIP.sha256" -Encoding ascii
-          Get-Item "$env:WIN_ZIP" | Select-Object Name, Length
-          Get-Content "$env:WIN_ZIP.sha256"
+          $bin = "build/bin"
+          Get-ChildItem $bin | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+          $exe = Get-ChildItem $bin -Filter *.exe | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $exe) {
+            Write-Host "::error title=windows-exe-missing::build/bin 下没有找到 exe"
+            exit 1
+          }
+          Write-Host "::notice title=windows-exe::$($exe.Name) / $($exe.Length) bytes"
+
+          $zip = Join-Path $PWD $env:WIN_ZIP
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $bin).Path, $zip,
+            [IO.Compression.CompressionLevel]::Optimal, $false)
+
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $env:WIN_ZIP" | Out-File -FilePath "$zip.sha256" -Encoding ascii
+          Write-Host "::notice title=windows-zip::$env:WIN_ZIP / $((Get-Item $zip).Length) bytes / sha256=$hash"
+          Get-Content "$zip.sha256"
 
       - name: 上传 artifact
         uses: actions/upload-artifact@v4
