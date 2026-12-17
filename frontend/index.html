@@ -76,7 +76,7 @@
 
           <section class="grid" id="moduleGrid"></section>
           <p class="empty-hint" id="emptyHint" hidden>该分类下还没有工具，后续会陆续加入。</p>
-          <p class="main-foot">公众号尾缀已可用，其余模块仍在开发中</p>
+          <p class="main-foot">公众号尾缀、图片加 logo、PDF 转图片已可用</p>
         </section>
 
         <section class="view" id="suffixView" aria-label="公众号尾缀" hidden>
@@ -142,6 +142,269 @@
           </section>
         </section>
 
+        <section class="view" id="logoView" aria-label="图片加 logo" hidden>
+          <header class="content-head">
+            <div class="head-text">
+              <button class="back-btn" id="logoBack" type="button">‹ 工具列表</button>
+              <h2>图片加 logo</h2>
+              <p>单张或多张批量套用同一套参数，预览里可直接拖动 logo 调整位置</p>
+            </div>
+            <span class="count-chip" id="logoCountChip"><b>0</b> 张待处理</span>
+          </header>
+
+          <div class="tool-layout">
+            <section class="preview-column">
+              <div class="preview-stage" id="logoStage">
+                <canvas id="logoCanvas" class="preview-canvas" hidden></canvas>
+                <div class="stage-empty" id="logoStageEmpty">
+                  <span class="stage-mark" aria-hidden="true">标</span>
+                  <strong>还没有选择图片</strong>
+                  <small>点右侧「选择图片」，支持一次选多张</small>
+                </div>
+              </div>
+              <p class="stage-hint" id="logoStageHint">拖动预览里的 logo 可以直接改位置</p>
+              <div class="thumb-strip" id="logoThumbs" hidden></div>
+              <section class="tool-card result-card" id="logoResultCard" hidden>
+                <header class="tool-card-head">
+                  <h3>导出结果</h3>
+                  <div class="result-actions">
+                    <span class="tool-chip" id="logoResultChip">0 个文件</span>
+                    <button class="ghost-btn is-tiny" id="logoOpenDir" type="button">打开输出目录</button>
+                  </div>
+                </header>
+                <ul class="result-list" id="logoResults"></ul>
+              </section>
+            </section>
+
+            <aside class="panel-column">
+              <section class="tool-card">
+                <header class="tool-card-head">
+                  <h3>图片来源</h3>
+                  <span class="tool-chip">同参数批量</span>
+                </header>
+                <div class="tool-row">
+                  <button class="primary-btn is-small" id="logoPick" type="button">选择图片</button>
+                  <button class="ghost-btn" id="logoClear" type="button">清空</button>
+                </div>
+                <p class="tool-note">支持 PNG / JPG / WebP，可多选，导出时统一套用当前参数</p>
+              </section>
+
+              <section class="tool-card">
+                <header class="tool-card-head">
+                  <h3>Logo</h3>
+                  <span class="tool-chip">点选切换</span>
+                </header>
+                <div class="logo-options" id="logoOptions">
+                  <button class="logo-option is-active" data-logo="color" type="button">
+                    <img src="assets/logo-color.png" alt="内置彩色 logo" />
+                    <span>内置彩色</span>
+                  </button>
+                  <button class="logo-option" data-logo="white" type="button">
+                    <img src="assets/logo-white.png" alt="内置描边 logo" />
+                    <span>内置描边</span>
+                  </button>
+                  <button class="logo-option" data-logo="custom" type="button">
+                    <img id="logoCustomThumb" alt="自定义 logo" hidden />
+                    <span class="logo-option-empty" id="logoCustomEmpty" aria-hidden="true">＋</span>
+                    <span>自定义</span>
+                  </button>
+                </div>
+                <div class="tool-row">
+                  <button class="ghost-btn" id="logoUpload" type="button">上传自定义 logo</button>
+                  <p class="tool-note" id="logoCustomNote">上传后会记住，下次直接可用</p>
+                </div>
+              </section>
+
+              <section class="tool-card">
+                <header class="tool-card-head">
+                  <h3>裁剪底图</h3>
+                  <span class="tool-chip" id="logoCropChip">整图</span>
+                </header>
+                <div class="tool-row">
+                  <button class="ghost-btn" id="logoCropToggle" type="button">拉框裁剪</button>
+                  <button class="ghost-btn is-tiny" id="logoCropReset" type="button" hidden>重置裁剪</button>
+                </div>
+                <p class="tool-note">开启后直接在预览里拉框；批量导出时按同一相对比例套用到每张图，logo 以裁剪后的图为基准</p>
+              </section>
+
+              <section class="tool-card">
+                <header class="tool-card-head">
+                  <h3>位置与大小</h3>
+                  <span class="tool-chip" id="logoSizeChip">24%</span>
+                </header>
+                <div class="position-grid" id="logoGrid" role="group" aria-label="logo 九宫格位置"></div>
+                <div class="slider-row">
+                  <label class="slider-label" for="logoSize">大小</label>
+                  <input class="slider" id="logoSize" type="range" min="4" max="80" step="1" />
+                  <span class="slider-value" id="logoSizeValue">24%</span>
+                </div>
+                <p class="tool-note">大小按图片宽度的百分比计算；点九宫格定位后仍可继续拖动微调</p>
+              </section>
+            </aside>
+          </div>
+
+          <section class="tool-footer" aria-label="输出设置">
+            <div class="footer-group">
+              <span class="tool-label">格式</span>
+              <div class="segmented" id="logoFormat">
+                <button class="segment is-active" data-format="png" type="button">PNG</button>
+                <button class="segment" data-format="jpg" type="button">JPG</button>
+              </div>
+            </div>
+            <div class="footer-group" id="logoQualityRow" hidden>
+              <label class="slider-label" for="logoQuality">质量</label>
+              <input class="slider" id="logoQuality" type="range" min="40" max="100" step="1" />
+              <span class="slider-value" id="logoQualityValue">92</span>
+            </div>
+            <div class="footer-group is-grow">
+              <span class="path-label">输出目录</span>
+              <span class="path-value" id="logoOutDir">—</span>
+              <button class="ghost-btn is-tiny" id="logoOutPick" type="button">更改</button>
+            </div>
+            <div class="footer-actions">
+              <button class="primary-btn is-small" id="logoExport" type="button" disabled>开始导出</button>
+            </div>
+            <div class="progress is-footer" id="logoProgress" hidden>
+              <div class="progress-track"><i class="progress-fill" id="logoProgressFill"></i></div>
+              <span class="progress-text" id="logoProgressText">准备中…</span>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" id="pdfView" aria-label="PDF 转图片" hidden>
+          <header class="content-head">
+            <div class="head-text">
+              <button class="back-btn" id="pdfBack" type="button">‹ 工具列表</button>
+              <h2>PDF 转图片</h2>
+              <p>在应用内用 pdf.js 渲染每一页，可拼长图或按页导出，水印可选</p>
+            </div>
+            <span class="count-chip" id="pdfPageChip">未选择文件</span>
+          </header>
+
+          <div class="tool-layout">
+            <section class="preview-column">
+              <div class="preview-stage" id="pdfStage">
+                <canvas id="pdfCanvas" class="preview-canvas" hidden></canvas>
+                <div class="stage-empty" id="pdfStageEmpty">
+                  <span class="stage-mark" aria-hidden="true">页</span>
+                  <strong>还没有选择 PDF</strong>
+                  <small>点右侧「选择 PDF」，较大的文件会显示读取进度</small>
+                </div>
+              </div>
+              <div class="pdf-pager" id="pdfPager" hidden>
+                <button class="ghost-btn is-tiny" id="pdfPrev" type="button">‹ 上一页</button>
+                <span class="pager-text" id="pdfPageText">1 / 1</span>
+                <button class="ghost-btn is-tiny" id="pdfNext" type="button">下一页 ›</button>
+              </div>
+              <section class="tool-card result-card" id="pdfResultCard" hidden>
+                <header class="tool-card-head">
+                  <h3>导出结果</h3>
+                  <div class="result-actions">
+                    <span class="tool-chip" id="pdfResultChip">0 个文件</span>
+                    <button class="ghost-btn is-tiny" id="pdfOpenDir" type="button">打开输出目录</button>
+                  </div>
+                </header>
+                <ul class="result-list" id="pdfResults"></ul>
+              </section>
+            </section>
+
+            <aside class="panel-column">
+              <section class="tool-card">
+                <header class="tool-card-head">
+                  <h3>PDF 文件</h3>
+                  <span class="tool-chip">单个文件</span>
+                </header>
+                <div class="tool-row">
+                  <button class="primary-btn is-small" id="pdfPick" type="button">选择 PDF</button>
+                </div>
+                <p class="tool-note" id="pdfFileNote">选择后自动读取页数并预览第一页</p>
+              </section>
+
+              <section class="tool-card">
+                <header class="tool-card-head">
+                  <h3>水印</h3>
+                  <label class="switch">
+                    <input id="wmEnabled" type="checkbox" />
+                    <span>启用</span>
+                  </label>
+                </header>
+                <label class="tool-field">
+                  <span>文字</span>
+                  <input class="field-input" id="wmText" type="text" placeholder="留空则不画水印" />
+                </label>
+                <div class="slider-row">
+                  <label class="slider-label" for="wmSize">字号</label>
+                  <input class="slider" id="wmSize" type="range" min="10" max="80" step="1" />
+                  <span class="slider-value" id="wmSizeValue">30</span>
+                </div>
+                <div class="slider-row">
+                  <label class="slider-label" for="wmGap">间距</label>
+                  <input class="slider" id="wmGap" type="range" min="0" max="400" step="10" />
+                  <span class="slider-value" id="wmGapValue">140</span>
+                </div>
+                <div class="slider-row">
+                  <label class="slider-label" for="wmOpacity">透明度</label>
+                  <input class="slider" id="wmOpacity" type="range" min="2" max="90" step="1" />
+                  <span class="slider-value" id="wmOpacityValue">16%</span>
+                </div>
+                <div class="slider-row">
+                  <label class="slider-label" for="wmAngle">角度</label>
+                  <input class="slider" id="wmAngle" type="range" min="-80" max="80" step="1" />
+                  <span class="slider-value" id="wmAngleValue">-30°</span>
+                </div>
+                <div class="tool-row is-spread">
+                  <span class="tool-label">颜色</span>
+                  <div class="color-row">
+                    <input class="color-input" id="wmColor" type="color" />
+                    <span class="color-value" id="wmColorValue">#8b5f59</span>
+                  </div>
+                </div>
+                <p class="tool-note">水印为斜向平铺文字，参数以 1080px 输出宽度为基准等比缩放</p>
+              </section>
+            </aside>
+          </div>
+
+          <section class="tool-footer" aria-label="输出设置">
+            <div class="footer-group">
+              <span class="tool-label">模式</span>
+              <div class="segmented" id="pdfMode">
+                <button class="segment is-active" data-mode="long" type="button">拼长图</button>
+                <button class="segment" data-mode="pages" type="button">按页</button>
+              </div>
+            </div>
+            <div class="footer-group">
+              <label class="slider-label" for="pdfWidth">宽度</label>
+              <input class="slider" id="pdfWidth" type="range" min="480" max="2400" step="20" />
+              <span class="slider-value" id="pdfWidthValue">1080px</span>
+            </div>
+            <div class="footer-group">
+              <span class="tool-label">格式</span>
+              <div class="segmented" id="pdfFormat">
+                <button class="segment is-active" data-format="png" type="button">PNG</button>
+                <button class="segment" data-format="jpg" type="button">JPG</button>
+              </div>
+            </div>
+            <div class="footer-group" id="pdfQualityRow" hidden>
+              <label class="slider-label" for="pdfQuality">质量</label>
+              <input class="slider" id="pdfQuality" type="range" min="40" max="100" step="1" />
+              <span class="slider-value" id="pdfQualityValue">92</span>
+            </div>
+            <div class="footer-group is-grow">
+              <span class="path-label">输出目录</span>
+              <span class="path-value" id="pdfOutDir">—</span>
+              <button class="ghost-btn is-tiny" id="pdfOutPick" type="button">更改</button>
+            </div>
+            <div class="footer-actions">
+              <button class="ghost-btn" id="pdfCancel" type="button" hidden>取消</button>
+              <button class="primary-btn is-small" id="pdfExport" type="button" disabled>开始转换</button>
+            </div>
+            <div class="progress is-footer" id="pdfProgress" hidden>
+              <div class="progress-track"><i class="progress-fill" id="pdfProgressFill"></i></div>
+              <span class="progress-text" id="pdfProgressText">准备中…</span>
+            </div>
+          </section>
+        </section>
+
         <section class="view" id="settingsView" aria-label="设置" hidden>
           <header class="content-head">
             <div class="head-text">
@@ -151,10 +414,39 @@
           </header>
 
           <div class="settings-list">
+            <div class="setting-row is-stack">
+              <div class="row-text">
+                <strong>主题</strong>
+                <p>切换后立即生效，选择会保存在本机；各主题的文字对比度均已校验</p>
+              </div>
+              <div class="theme-grid" id="themeGrid" role="radiogroup" aria-label="选择主题">
+                <button class="theme-option" data-theme="cream" type="button" role="radio" aria-checked="true">
+                  <span class="theme-swatch is-cream" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span>奶油马卡龙</span>
+                </button>
+                <button class="theme-option" data-theme="white" type="button" role="radio" aria-checked="false">
+                  <span class="theme-swatch is-white" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span>清爽白</span>
+                </button>
+                <button class="theme-option" data-theme="morandi" type="button" role="radio" aria-checked="false">
+                  <span class="theme-swatch is-morandi" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span>莫兰迪</span>
+                </button>
+                <button class="theme-option" data-theme="peach" type="button" role="radio" aria-checked="false">
+                  <span class="theme-swatch is-peach" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span>蜜桃粉</span>
+                </button>
+                <button class="theme-option" data-theme="night" type="button" role="radio" aria-checked="false">
+                  <span class="theme-swatch is-night" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span>深色夜间</span>
+                </button>
+              </div>
+            </div>
+
             <div class="setting-row">
               <div class="row-text">
                 <strong>配置保存位置</strong>
-                <p>%APPDATA%\宣传工具箱\config.json</p>
+                <p>%APPDATA%\宣传工具箱\（每个模块一个 json）</p>
               </div>
               <span class="row-pill">本机</span>
             </div>
@@ -194,7 +486,7 @@
       <div class="modal-meta">
         <div><span>版本</span><b id="aboutMetaVersion">0.1.0</b></div>
         <div><span>技术栈</span><b id="aboutRuntime">Go + Wails · WebView2</b></div>
-        <div><span>状态</span><b>公众号尾缀可用 · 其余开发中</b></div>
+        <div><span>状态</span><b>公众号尾缀 · 图片加 logo · PDF 转图片</b></div>
       </div>
 
       <button class="primary-btn" id="aboutOk" type="button">知道了</button>

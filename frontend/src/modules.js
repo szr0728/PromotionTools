@@ -13,6 +13,12 @@ export const categories = [
     note: '宣传图片的处理与标注',
     icon: '图',
   },
+  {
+    id: 'doc',
+    name: '文档工具',
+    note: '文档与图片之间的格式转换',
+    icon: '文',
+  },
 ];
 
 export const modules = [
@@ -26,13 +32,31 @@ export const modules = [
     icon: '尾',
   },
   {
+    id: 'image-logo',
+    name: '图片加 logo',
+    description: '给单张或一批宣传图套上同一套 logo，位置可拖拽、可九宫格对齐。',
+    category: 'image',
+    status: 'available',
+    accent: 'peach',
+    icon: '标',
+  },
+  {
     id: 'image-watermark',
     name: '图片加水印',
     description: '给宣传图片批量添加水印，样式与位置可统一管理。',
     category: 'image',
     status: 'planned',
-    accent: 'peach',
+    accent: 'pink',
     icon: '水',
+  },
+  {
+    id: 'pdf-to-image',
+    name: 'PDF 转图片',
+    description: '把 PDF 每页转成图片，可拼成一张长图或按页导出，支持斜向平铺水印。',
+    category: 'doc',
+    status: 'available',
+    accent: 'mint',
+    icon: '页',
   },
 ];
 

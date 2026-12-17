@@ -18,12 +18,44 @@ export function GetCatalog() {
   return window['go']['main']['App']['GetCatalog']();
 }
 
+export function GetImageLogoSettings() {
+  return window['go']['main']['App']['GetImageLogoSettings']();
+}
+
+export function GetPDFToolSettings() {
+  return window['go']['main']['App']['GetPDFToolSettings']();
+}
+
 export function GetSuffixSettings() {
   return window['go']['main']['App']['GetSuffixSettings']();
 }
 
+export function GetTheme() {
+  return window['go']['main']['App']['GetTheme']();
+}
+
 export function ImportSuffixSettings() {
   return window['go']['main']['App']['ImportSuffixSettings']();
+}
+
+export function OpenFolder(arg1) {
+  return window['go']['main']['App']['OpenFolder'](arg1);
+}
+
+export function PickLogoImage() {
+  return window['go']['main']['App']['PickLogoImage']();
+}
+
+export function PickLogoImages() {
+  return window['go']['main']['App']['PickLogoImages']();
+}
+
+export function PickOutputDir(arg1, arg2) {
+  return window['go']['main']['App']['PickOutputDir'](arg1, arg2);
+}
+
+export function PickPDFFile() {
+  return window['go']['main']['App']['PickPDFFile']();
 }
 
 export function PickSuffixImage() {
@@ -34,6 +66,22 @@ export function ResetSuffixFields() {
   return window['go']['main']['App']['ResetSuffixFields']();
 }
 
+export function SaveImageLogoSettings(arg1) {
+  return window['go']['main']['App']['SaveImageLogoSettings'](arg1);
+}
+
+export function SavePDFToolSettings(arg1) {
+  return window['go']['main']['App']['SavePDFToolSettings'](arg1);
+}
+
+export function SaveRenderedImage(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SaveRenderedImage'](arg1, arg2, arg3);
+}
+
 export function SaveSuffixSettings(arg1) {
   return window['go']['main']['App']['SaveSuffixSettings'](arg1);
+}
+
+export function SaveTheme(arg1) {
+  return window['go']['main']['App']['SaveTheme'](arg1);
 }

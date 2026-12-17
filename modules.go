@@ -26,6 +26,7 @@ type Module struct {
 var categories = []Category{
 	{ID: "wechat", Name: "公众号工具", Note: "公众号内容相关的排版与发布辅助"},
 	{ID: "image", Name: "图片工具", Note: "宣传图片的处理与标注"},
+	{ID: "doc", Name: "文档工具", Note: "文档与图片之间的格式转换"},
 }
 
 var registry = []Module{
@@ -37,11 +38,25 @@ var registry = []Module{
 		Status:      StatusAvailable,
 	},
 	{
+		ID:          "image-logo",
+		Name:        "图片加 logo",
+		Description: "给单张或一批宣传图套上同一套 logo，位置可拖拽、可九宫格对齐。",
+		Category:    "image",
+		Status:      StatusAvailable,
+	},
+	{
 		ID:          "image-watermark",
 		Name:        "图片加水印",
 		Description: "给宣传图片批量添加水印，样式与位置可统一管理。",
 		Category:    "image",
 		Status:      StatusPlanned,
+	},
+	{
+		ID:          "pdf-to-image",
+		Name:        "PDF 转图片",
+		Description: "把 PDF 每页转成图片，可拼成一张长图或按页导出，支持斜向平铺水印。",
+		Category:    "doc",
+		Status:      StatusAvailable,
 	},
 }
 

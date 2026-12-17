@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -25,6 +26,10 @@ type App struct {
 	ctx       context.Context
 	state     WindowState
 	frameless bool
+
+	// pdfFiles 记录用户选中的 PDF（token -> 本地路径），只读提供给 pdf.js 加载。
+	pdfMu    sync.Mutex
+	pdfFiles map[string]string
 }
 
 func NewApp(state WindowState, frameless bool) *App {

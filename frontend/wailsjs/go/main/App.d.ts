@@ -10,12 +10,36 @@ export function GetAppInfo():Promise<main.AppInfo>;
 
 export function GetCatalog():Promise<main.Catalog>;
 
+export function GetImageLogoSettings():Promise<main.ImageLogoSettings>;
+
+export function GetPDFToolSettings():Promise<main.PDFToolSettings>;
+
 export function GetSuffixSettings():Promise<main.SuffixState>;
 
+export function GetTheme():Promise<main.AppTheme>;
+
 export function ImportSuffixSettings():Promise<main.ImportResult>;
+
+export function OpenFolder(arg1:string):Promise<void>;
+
+export function PickLogoImage():Promise<main.PickedImage>;
+
+export function PickLogoImages():Promise<Array<main.PickedImage>>;
+
+export function PickOutputDir(arg1:string,arg2:string):Promise<string>;
+
+export function PickPDFFile():Promise<main.PickedPDF>;
 
 export function PickSuffixImage():Promise<string>;
 
 export function ResetSuffixFields():Promise<Record<string, string>>;
 
+export function SaveImageLogoSettings(arg1:main.ImageLogoSettings):Promise<main.ImageLogoSettings>;
+
+export function SavePDFToolSettings(arg1:main.PDFToolSettings):Promise<main.PDFToolSettings>;
+
+export function SaveRenderedImage(arg1:string,arg2:string,arg3:string):Promise<main.RenderedImage>;
+
 export function SaveSuffixSettings(arg1:main.SuffixSettings):Promise<main.SuffixState>;
+
+export function SaveTheme(arg1:string):Promise<main.AppTheme>;

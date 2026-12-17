@@ -50,6 +50,8 @@ func main() {
 		Frameless: FramelessWindow,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
+			// 未命中静态资源的请求交给 pdfAssetHandler：只放行用户刚选中的 PDF。
+			Handler: pdfAssetHandler{app: app},
 		},
 		BackgroundColour: &options.RGBA{R: 255, G: 249, B: 245, A: 1},
 		OnStartup:        app.startup,

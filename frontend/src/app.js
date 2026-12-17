@@ -3,6 +3,10 @@ import {
   modules as fallbackModules,
   statusText,
 } from './modules.js';
+import { callApp, showToast } from './bridge.js';
+import { initImageLogoView } from './imageLogo.js';
+import { initPdfToolView } from './pdfTool.js';
+import { initTheme } from './theme.js';
 
 const root = document.documentElement;
 const nav = document.getElementById('categoryNav');
@@ -13,7 +17,6 @@ const nameEl = document.getElementById('categoryName');
 const noteEl = document.getElementById('categoryNote');
 const countEl = document.getElementById('moduleCount');
 const emptyHint = document.getElementById('emptyHint');
-const toastEl = document.getElementById('toast');
 const collapseBtn = document.getElementById('collapseBtn');
 const titlebar = document.getElementById('titlebar');
 const winMin = document.getElementById('winMin');
@@ -36,6 +39,10 @@ const aboutRuntime = document.getElementById('aboutRuntime');
 const aboutMetaVersion = document.getElementById('aboutMetaVersion');
 
 const suffixView = document.getElementById('suffixView');
+const logoView = document.getElementById('logoView');
+const pdfView = document.getElementById('pdfView');
+const logoBack = document.getElementById('logoBack');
+const pdfBack = document.getElementById('pdfBack');
 const suffixBack = document.getElementById('suffixBack');
 const tabInsert = document.getElementById('tabInsert');
 const tabSettings = document.getElementById('tabSettings');
@@ -60,7 +67,6 @@ const COLLAPSE_KEY = 'toolbox.sidebar.collapsed';
 let catalog = { categories: fallbackCategories, modules: fallbackModules };
 let activeCategoryId = fallbackCategories[0]?.id ?? '';
 let currentView = 'tools';
-let toastTimer = 0;
 let lastFocused = null;
 
 // 尾缀模块状态：fields 是后端给的定义，values 是界面上的当前填写值（可能未保存）。
@@ -70,15 +76,6 @@ let savedValues = {};
 let suffixDirty = false;
 let suffixLoaded = false;
 let pendingNav = null;
-
-function showToast(message) {
-  toastEl.textContent = message;
-  toastEl.classList.add('is-visible');
-  window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => {
-    toastEl.classList.remove('is-visible');
-  }, 2200);
-}
 
 function modulesOf(categoryId) {
   return catalog.modules.filter((item) => item.category === categoryId);
@@ -175,7 +172,8 @@ function renderNav() {
     item.className = 'nav-item';
     item.dataset.category = category.id;
     item.title = category.name;
-    const active = (currentView === 'tools' || currentView === 'suffix') && category.id === activeCategoryId;
+    const active =
+      currentView !== 'settings' && category.id === activeCategoryId;
     if (active) {
       item.classList.add('is-active');
       item.setAttribute('aria-current', 'true');
@@ -272,6 +270,14 @@ function renderGrid() {
         showSuffixView();
         return;
       }
+      if (module.id === 'image-logo') {
+        showLogoView();
+        return;
+      }
+      if (module.id === 'pdf-to-image') {
+        showPdfView();
+        return;
+      }
       showToast(`「${module.name}」正在开发中，敬请期待`);
     });
 
@@ -304,6 +310,8 @@ function showToolsView(categoryId) {
   currentView = 'tools';
   toolsView.hidden = false;
   suffixView.hidden = true;
+  logoView.hidden = true;
+  pdfView.hidden = true;
   settingsView.hidden = true;
   renderNav();
   renderGrid();
@@ -312,6 +320,8 @@ function showToolsView(categoryId) {
 function showSuffixView(tab = 'insert') {
   currentView = 'suffix';
   toolsView.hidden = true;
+  logoView.hidden = true;
+  pdfView.hidden = true;
   settingsView.hidden = true;
   suffixView.hidden = false;
   renderNav();
@@ -324,10 +334,36 @@ function showSuffixView(tab = 'insert') {
   });
 }
 
+function showLogoView() {
+  currentView = 'logo';
+  activeCategoryId = 'image';
+  toolsView.hidden = true;
+  suffixView.hidden = true;
+  pdfView.hidden = true;
+  settingsView.hidden = true;
+  logoView.hidden = false;
+  renderNav();
+  initImageLogoView();
+}
+
+function showPdfView() {
+  currentView = 'pdf';
+  activeCategoryId = 'doc';
+  toolsView.hidden = true;
+  suffixView.hidden = true;
+  logoView.hidden = true;
+  settingsView.hidden = true;
+  pdfView.hidden = false;
+  renderNav();
+  initPdfToolView();
+}
+
 function showSettingsView() {
   currentView = 'settings';
   toolsView.hidden = true;
   suffixView.hidden = true;
+  logoView.hidden = true;
+  pdfView.hidden = true;
   settingsView.hidden = false;
   renderNav();
 }
@@ -346,25 +382,6 @@ function setSuffixTab(tab) {
 }
 
 /* ---------- 公众号尾缀：后端数据 ---------- */
-
-function appApi(name) {
-  const api = window.go?.main?.App;
-  return api && typeof api[name] === 'function' ? api[name] : null;
-}
-
-async function callApp(name, ...args) {
-  const fn = appApi(name);
-  if (!fn) {
-    showToast('请在桌面应用里使用这个功能');
-    return undefined;
-  }
-  try {
-    return await fn(...args);
-  } catch (error) {
-    showToast(String(error?.message || error || '操作失败'));
-    return undefined;
-  }
-}
 
 function escapeHTML(text) {
   return String(text)
@@ -909,6 +926,8 @@ aboutClose.addEventListener('click', closeAbout);
 aboutOk.addEventListener('click', closeAbout);
 
 suffixBack.addEventListener('click', () => guardLeave(() => showToolsView()));
+logoBack.addEventListener('click', () => guardLeave(() => showToolsView()));
+pdfBack.addEventListener('click', () => guardLeave(() => showToolsView()));
 tabInsert.addEventListener('click', () => guardLeave(() => setSuffixTab('insert')));
 tabSettings.addEventListener('click', () => setSuffixTab('settings'));
 copyAllBtn.addEventListener('click', () => requestCopy([...suffixState.order]));
@@ -918,6 +937,8 @@ cfgExport.addEventListener('click', exportConfig);
 cfgImport.addEventListener('click', importConfig);
 
 setCollapsed(isCollapsed(), false);
+
+initTheme();
 
 Promise.all([loadCatalog(), loadAppInfo()]).then(() => {
   renderNav();
