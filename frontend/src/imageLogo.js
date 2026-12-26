@@ -12,6 +12,17 @@ const GRID_POSITIONS = [
   [0.12, 0.88], [0.5, 0.88], [0.88, 0.88],
 ];
 
+// 裁剪固定比例：ratio 是像素宽高比，0 表示自由裁剪。
+const CROP_ASPECTS = [
+  { id: 'free', ratio: 0 },
+  { id: '4:3', ratio: 4 / 3 },
+  { id: '2:3', ratio: 2 / 3 },
+  { id: '16:9', ratio: 16 / 9 },
+  { id: '3:2', ratio: 3 / 2 },
+  { id: '3:4', ratio: 3 / 4 },
+  { id: '9:16', ratio: 9 / 16 },
+];
+
 const settings = {
   logo: 'color',
   customLogo: '',
@@ -19,6 +30,7 @@ const settings = {
   x: 0.5,
   y: 0.87,
   crop: { x: 0, y: 0, w: 1, h: 1 },
+  cropAspect: 'free',
   format: 'png',
   quality: 92,
   outputDir: '',
@@ -33,6 +45,8 @@ let saveTimer = 0;
 let drag = null;
 let cropMode = false;
 let cropDrag = null;
+let cropSnapshot = null; // 进入裁剪前的参数，退出裁剪时还原
+let stageGuard = 0; // 拖拽结束后的短时间里忽略预览区点击，避免顺手又弹出选图
 
 const dom = {};
 
@@ -80,6 +94,63 @@ function cropRect() {
 function isWholeImage() {
   const c = cropRect();
   return c.x < 0.002 && c.y < 0.002 && c.w > 0.998 && c.h > 0.998;
+}
+
+// 固定比例换算成归一化坐标里的宽高比（w/h）：crop 存的是相对底图的比例，
+// 只有按当前底图宽高修正后，框在像素上才是用户选的那个比例。
+function lockedAspect() {
+  const preset = CROP_ASPECTS.find((item) => item.id === settings.cropAspect);
+  const image = images[activeIndex];
+  if (!preset || preset.ratio <= 0 || !image || !image.width) {
+    return 0;
+  }
+  return preset.ratio * (image.height / image.width);
+}
+
+function minAspectWidth(rel) {
+  // 宽高都不小于 2%，避免存下来的裁剪框被后端判成非法值。
+  return 0.02 * Math.max(1, rel);
+}
+
+// 从锚点（拉新框时的起点 / 缩放时的不动角）按固定比例框出一块区域；
+// 超出图片就整体缩小，比例保持不变。空间不够时返回 null，保持原裁剪框。
+function aspectBox(anchorX, anchorY, px, py, rel) {
+  const growLeft = px < anchorX;
+  const growUp = py < anchorY;
+  const availW = growLeft ? anchorX : 1 - anchorX;
+  const availH = growUp ? anchorY : 1 - anchorY;
+  const limitW = Math.min(availW, availH * rel);
+  const minW = minAspectWidth(rel);
+  if (limitW < minW) {
+    return null;
+  }
+  const w = clamp(Math.max(Math.abs(px - anchorX), Math.abs(py - anchorY) * rel), minW, limitW);
+  const h = w / rel;
+  return {
+    x: growLeft ? anchorX - w : anchorX,
+    y: growUp ? anchorY - h : anchorY,
+    w,
+    h,
+  };
+}
+
+// 选中比例时直接把裁剪框变成当前图上该比例能取到的最大居中框。
+function fitAspectCrop() {
+  const rel = lockedAspect();
+  if (rel <= 0) {
+    return;
+  }
+  let w = 1;
+  let h = w / rel;
+  if (h > 1) {
+    h = 1;
+    w = rel;
+  }
+  if (h < 0.02) {
+    h = 0.02;
+    w = Math.min(1, h * rel);
+  }
+  settings.crop = { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
 }
 
 function drawPreview() {
@@ -212,8 +283,9 @@ function renderThumbs() {
   dom.countChip.innerHTML = `<b>${images.length}</b> 张待处理`;
   dom.exportBtn.disabled = busy || images.length === 0;
   dom.stageHint.textContent = images.length
-    ? `正在预览：${images[activeIndex]?.name || ''} · 拖动 logo 可直接改位置`
-    : '拖动预览里的 logo 可以直接改位置';
+    ? `正在预览：${images[activeIndex]?.name || ''} · 拖动 logo 可直接改位置，点预览区可换图`
+    : '点击预览区选择图片，拖动预览里的 logo 可以改位置';
+  syncCropUI();
 }
 
 async function pickImages() {
@@ -249,6 +321,11 @@ async function pickImages() {
 }
 
 function clearImages() {
+  if (cropMode) {
+    cropMode = false;
+    cropSnapshot = null;
+  }
+  cropDrag = null;
   images = [];
   activeIndex = 0;
   renderThumbs();
@@ -268,17 +345,18 @@ function syncLogoOptions() {
     dom.customThumb.src = settings.customLogo;
     dom.customThumb.hidden = false;
     dom.customEmpty.hidden = true;
-    dom.customNote.textContent = '已保存自定义 logo，下次启动仍可用';
+    dom.customNote.textContent = '已保存自定义 logo，再点「自定义」可换一张';
   } else {
     dom.customThumb.hidden = true;
     dom.customEmpty.hidden = false;
-    dom.customNote.textContent = '上传后会记住，下次直接可用';
+    dom.customNote.textContent = '点「自定义」上传自己的 logo，上传后会记住';
   }
 }
 
 function setLogo(kind) {
-  if (kind === 'custom' && !logoImages.custom) {
-    showToast('请先上传一张自定义 logo');
+  // 还没上传过、或者已经选中自定义时，点这个选项就是选图 / 换图
+  if (kind === 'custom' && (!logoImages.custom || settings.logo === 'custom')) {
+    uploadLogo();
     return;
   }
   settings.logo = kind;
@@ -315,14 +393,60 @@ function syncCropUI() {
     ? '整图'
     : `裁到 ${Math.round(crop.w * 100)}% × ${Math.round(crop.h * 100)}%`;
   dom.cropReset.hidden = whole;
-  dom.cropToggle.textContent = cropMode ? '完成裁剪' : '拉框裁剪';
-  dom.cropToggle.classList.toggle('is-active', cropMode);
+  // 裁剪是渐进式的：不进入裁剪态就不铺开比例与操作按钮
+  dom.cropCard.hidden = !cropMode;
+  dom.stageActions.hidden = cropMode || images.length === 0;
+  dom.stage.classList.toggle('is-pickable', !cropMode);
+  dom.canvas.classList.toggle('is-cropping', cropMode && Boolean(images.length));
+
+  dom.cropAspects.querySelectorAll('.segment').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.aspect === settings.cropAspect);
+  });
+}
+
+function setCropAspect(aspect) {
+  if (aspect === settings.cropAspect) {
+    return;
+  }
+  settings.cropAspect = aspect;
+  fitAspectCrop();
+  syncCropUI();
+  drawPreview();
 }
 
 function setCropMode(next) {
+  if (next && images.length === 0) {
+    return;
+  }
+  if (next) {
+    cropSnapshot = { crop: { ...cropRect() }, cropAspect: settings.cropAspect };
+  }
   cropMode = next;
   cropDrag = null;
-  dom.canvas.classList.toggle('is-cropping', cropMode && Boolean(images.length));
+  syncCropUI();
+  drawPreview();
+}
+
+// 应用：保留当前裁剪框并退出裁剪态。
+function applyCrop() {
+  cropMode = false;
+  cropDrag = null;
+  cropSnapshot = null;
+  settings.crop = cropRect();
+  syncCropUI();
+  drawPreview();
+  persist();
+}
+
+// 退出：丢弃这次的裁剪改动，回到进入前的样子。
+function cancelCrop() {
+  if (cropSnapshot) {
+    settings.crop = { ...cropSnapshot.crop };
+    settings.cropAspect = cropSnapshot.cropAspect;
+  }
+  cropMode = false;
+  cropDrag = null;
+  cropSnapshot = null;
   syncCropUI();
   drawPreview();
 }
@@ -331,7 +455,6 @@ function resetCrop() {
   settings.crop = { x: 0, y: 0, w: 1, h: 1 };
   syncCropUI();
   drawPreview();
-  persist();
 }
 
 function syncControls() {
@@ -365,6 +488,7 @@ function persist() {
       x: settings.x,
       y: settings.y,
       crop: { ...cropRect() },
+      cropAspect: settings.cropAspect,
       format: settings.format,
       quality: settings.quality,
       outputDir: settings.outputDir,
@@ -457,7 +581,25 @@ function onPointerDown(event) {
 }
 
 function applyCropDrag(pos) {
+  const px = clamp(pos.x / pos.width, 0, 1);
+  const py = clamp(pos.y / pos.height, 0, 1);
+  const rel = lockedAspect();
+
   if (cropDrag.mode === 'new') {
+    if (rel > 0) {
+      // 固定比例：以按下点为起点往外框，宽高由比例决定。
+      const box = aspectBox(
+        clamp(cropDrag.startX / cropDrag.width, 0, 1),
+        clamp(cropDrag.startY / cropDrag.height, 0, 1),
+        px,
+        py,
+        rel,
+      );
+      if (box) {
+        settings.crop = box;
+      }
+      return;
+    }
     const x1 = Math.min(cropDrag.startX, pos.x) / pos.width;
     const x2 = Math.max(cropDrag.startX, pos.x) / pos.width;
     const y1 = Math.min(cropDrag.startY, pos.y) / pos.height;
@@ -482,9 +624,19 @@ function applyCropDrag(pos) {
     return;
   }
 
+  if (rel > 0) {
+    // 固定比例：对角保持不动，拖动的角按比例伸缩。
+    const crop = cropRect();
+    const left = cropDrag.corner === 'lt' || cropDrag.corner === 'lb';
+    const top = cropDrag.corner === 'lt' || cropDrag.corner === 'rt';
+    const box = aspectBox(left ? crop.x + crop.w : crop.x, top ? crop.y + crop.h : crop.y, px, py, rel);
+    if (box) {
+      settings.crop = box;
+    }
+    return;
+  }
+
   const crop = cropRect();
-  const px = clamp(pos.x / pos.width, 0, 1);
-  const py = clamp(pos.y / pos.height, 0, 1);
   let { x, y, w, h } = crop;
   if (cropDrag.corner === 'lt') {
     const nx = Math.min(px, x + w - 0.02);
@@ -539,14 +691,13 @@ function onPointerUp(event) {
     // 这里用抬起位置再算一次，保证最终裁剪框与鼠标轨迹一致。
     applyCropDrag(pointerPos(event));
     cropDrag = null;
-    dom.canvas.classList.remove('is-cropping');
+    stageGuard = Date.now();
     if (dom.canvas.hasPointerCapture(event.pointerId)) {
       dom.canvas.releasePointerCapture(event.pointerId);
     }
     settings.crop = cropRect();
     syncCropUI();
     drawPreview();
-    persist();
     return;
   }
 
@@ -557,6 +708,7 @@ function onPointerUp(event) {
   settings.x = clamp((pos.x - drag.offsetX) / drag.width, 0, 1);
   settings.y = clamp((pos.y - drag.offsetY) / drag.height, 0, 1);
   drag = null;
+  stageGuard = Date.now();
   dom.canvas.classList.remove('is-dragging');
   if (dom.canvas.hasPointerCapture(event.pointerId)) {
     dom.canvas.releasePointerCapture(event.pointerId);
@@ -683,14 +835,29 @@ function buildPositionGrid() {
 }
 
 function bindEvents() {
-  dom.pickBtn.addEventListener('click', pickImages);
   dom.clearBtn.addEventListener('click', clearImages);
-  dom.uploadBtn.addEventListener('click', uploadLogo);
   dom.outPick.addEventListener('click', pickOutputDir);
   dom.exportBtn.addEventListener('click', exportImages);
   dom.openDirBtn.addEventListener('click', () => callApp('OpenFolder', settings.outputDir));
-  dom.cropToggle.addEventListener('click', () => setCropMode(!cropMode));
+  dom.cropToggle.addEventListener('click', () => setCropMode(true));
+  dom.cropApply.addEventListener('click', applyCrop);
+  dom.cropCancel.addEventListener('click', cancelCrop);
   dom.cropReset.addEventListener('click', resetCrop);
+
+  // 角上的操作按钮贴在预览区里，点它们不要顺带触发选图
+  dom.stageActions.addEventListener('click', (event) => event.stopPropagation());
+
+  // 预览区本身就是选图入口：空态点它选图，已有图点它换一批
+  dom.stage.addEventListener('click', () => {
+    if (cropMode || Date.now() - stageGuard < 250) {
+      return;
+    }
+    pickImages();
+  });
+
+  dom.cropAspects.querySelectorAll('.segment').forEach((btn) => {
+    btn.addEventListener('click', () => setCropAspect(btn.dataset.aspect));
+  });
 
   dom.logoOptions.querySelectorAll('.logo-option').forEach((btn) => {
     btn.addEventListener('click', () => setLogo(btn.dataset.logo));
@@ -751,13 +918,11 @@ export async function initImageLogoView() {
   dom.canvas = document.getElementById('logoCanvas');
   dom.thumbs = document.getElementById('logoThumbs');
   dom.countChip = document.getElementById('logoCountChip');
-  dom.pickBtn = document.getElementById('logoPick');
   dom.clearBtn = document.getElementById('logoClear');
   dom.logoOptions = document.getElementById('logoOptions');
   dom.customThumb = document.getElementById('logoCustomThumb');
   dom.customEmpty = document.getElementById('logoCustomEmpty');
   dom.customNote = document.getElementById('logoCustomNote');
-  dom.uploadBtn = document.getElementById('logoUpload');
   dom.grid = document.getElementById('logoGrid');
   dom.sizeInput = document.getElementById('logoSize');
   dom.sizeValue = document.getElementById('logoSizeValue');
@@ -779,6 +944,11 @@ export async function initImageLogoView() {
   dom.cropToggle = document.getElementById('logoCropToggle');
   dom.cropReset = document.getElementById('logoCropReset');
   dom.cropChip = document.getElementById('logoCropChip');
+  dom.cropAspects = document.getElementById('logoCropAspect');
+  dom.cropCard = document.getElementById('logoCropCard');
+  dom.cropApply = document.getElementById('logoCropApply');
+  dom.cropCancel = document.getElementById('logoCropCancel');
+  dom.stageActions = document.getElementById('logoStageActions');
 
   buildPositionGrid();
   bindEvents();

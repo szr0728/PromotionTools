@@ -28,6 +28,17 @@ type CropRect struct {
 	H float64 `json:"h"`
 }
 
+// cropAspects 是可选的裁剪固定比例；free 表示自由裁剪。
+var cropAspects = map[string]bool{
+	"free": true,
+	"4:3":  true,
+	"2:3":  true,
+	"16:9": true,
+	"3:2":  true,
+	"3:4":  true,
+	"9:16": true,
+}
+
 // ImageLogoSettings 是「图片加 logo」记住的参数。
 // X / Y 是 logo 中心点在裁剪后图片上的相对位置（0~1），SizePercent 是 logo 宽度占图片宽度的百分比。
 type ImageLogoSettings struct {
@@ -37,7 +48,8 @@ type ImageLogoSettings struct {
 	X           float64  `json:"x"`
 	Y           float64  `json:"y"`
 	Crop        CropRect `json:"crop"`
-	Format      string   `json:"format"` // png | jpg
+	CropAspect  string   `json:"cropAspect"` // 裁剪框固定比例：free=自由，其余为「宽:高」
+	Format      string   `json:"format"`     // png | jpg
 	Quality     int      `json:"quality"`
 	OutputDir   string   `json:"outputDir"`
 }
@@ -49,6 +61,7 @@ func defaultImageLogoSettings() ImageLogoSettings {
 		X:           0.5,
 		Y:           0.87,
 		Crop:        CropRect{X: 0, Y: 0, W: 1, H: 1},
+		CropAspect:  "free",
 		Format:      "png",
 		Quality:     92,
 		OutputDir:   defaultOutputDir(),
@@ -76,6 +89,9 @@ func (s *ImageLogoSettings) normalize() {
 		s.Y = 0.87
 	}
 	s.Crop.normalize()
+	if !cropAspects[s.CropAspect] {
+		s.CropAspect = "free"
+	}
 	if s.Format != "jpg" {
 		s.Format = "png"
 	}

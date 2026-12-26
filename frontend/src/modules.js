@@ -43,7 +43,7 @@ export const modules = [
   {
     id: 'image-watermark',
     name: '图片加水印',
-    description: '给宣传图片批量添加水印，样式与位置可统一管理。',
+    description: '给单张或一批宣传图平铺文字水印，字号与间距随图片宽度等比缩放。',
     category: 'image',
     status: 'planned',
     accent: 'pink',

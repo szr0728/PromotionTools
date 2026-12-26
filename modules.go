@@ -47,7 +47,7 @@ var registry = []Module{
 	{
 		ID:          "image-watermark",
 		Name:        "图片加水印",
-		Description: "给宣传图片批量添加水印，样式与位置可统一管理。",
+		Description: "给单张或一批宣传图平铺文字水印，字号与间距随图片宽度等比缩放。",
 		Category:    "image",
 		Status:      StatusPlanned,
 	},

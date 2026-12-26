@@ -6,6 +6,7 @@ import {
 import { callApp, showToast } from './bridge.js';
 import { initImageLogoView } from './imageLogo.js';
 import { initPdfToolView } from './pdfTool.js';
+import { initWatermarkView } from './watermark.js';
 import { initTheme } from './theme.js';
 
 const root = document.documentElement;
@@ -41,8 +42,10 @@ const aboutMetaVersion = document.getElementById('aboutMetaVersion');
 const suffixView = document.getElementById('suffixView');
 const logoView = document.getElementById('logoView');
 const pdfView = document.getElementById('pdfView');
+const watermarkView = document.getElementById('watermarkView');
 const logoBack = document.getElementById('logoBack');
 const pdfBack = document.getElementById('pdfBack');
+const watermarkBack = document.getElementById('wtBack');
 const suffixBack = document.getElementById('suffixBack');
 const tabInsert = document.getElementById('tabInsert');
 const tabSettings = document.getElementById('tabSettings');
@@ -278,6 +281,7 @@ function renderGrid() {
         showPdfView();
         return;
       }
+      // 图片加水印的实现暂不开放：注册状态是 planned，入口只提示「正在开发中」。
       showToast(`「${module.name}」正在开发中，敬请期待`);
     });
 
@@ -312,6 +316,7 @@ function showToolsView(categoryId) {
   suffixView.hidden = true;
   logoView.hidden = true;
   pdfView.hidden = true;
+  watermarkView.hidden = true;
   settingsView.hidden = true;
   renderNav();
   renderGrid();
@@ -322,6 +327,7 @@ function showSuffixView(tab = 'insert') {
   toolsView.hidden = true;
   logoView.hidden = true;
   pdfView.hidden = true;
+  watermarkView.hidden = true;
   settingsView.hidden = true;
   suffixView.hidden = false;
   renderNav();
@@ -340,6 +346,7 @@ function showLogoView() {
   toolsView.hidden = true;
   suffixView.hidden = true;
   pdfView.hidden = true;
+  watermarkView.hidden = true;
   settingsView.hidden = true;
   logoView.hidden = false;
   renderNav();
@@ -352,10 +359,24 @@ function showPdfView() {
   toolsView.hidden = true;
   suffixView.hidden = true;
   logoView.hidden = true;
+  watermarkView.hidden = true;
   settingsView.hidden = true;
   pdfView.hidden = false;
   renderNav();
   initPdfToolView();
+}
+
+function showWatermarkView() {
+  currentView = 'watermark';
+  activeCategoryId = 'image';
+  toolsView.hidden = true;
+  suffixView.hidden = true;
+  logoView.hidden = true;
+  pdfView.hidden = true;
+  settingsView.hidden = true;
+  watermarkView.hidden = false;
+  renderNav();
+  initWatermarkView();
 }
 
 function showSettingsView() {
@@ -364,6 +385,7 @@ function showSettingsView() {
   suffixView.hidden = true;
   logoView.hidden = true;
   pdfView.hidden = true;
+  watermarkView.hidden = true;
   settingsView.hidden = false;
   renderNav();
 }
@@ -499,9 +521,14 @@ function renderFieldGroups() {
     ? suffixState.groups
     : suffixState.segments.map((segment) => ({ name: segment.label, note: segment.note }));
 
+  // 被内容字段当作「名称」的标签字段并进同一行，不再单独成行
+  const nameFieldIds = new Set(
+    suffixState.fields.map((field) => field.nameField).filter(Boolean),
+  );
+
   groups.forEach((group) => {
     const fields = suffixState.fields.filter(
-      (field) => (field.group || labelOf(field.segment)) === group.name,
+      (field) => (field.group || labelOf(field.segment)) === group.name && !nameFieldIds.has(field.id),
     );
     if (fields.length === 0) {
       return;
@@ -520,23 +547,71 @@ function renderFieldGroups() {
 
     const grid = document.createElement('div');
     grid.className = 'field-grid';
-    fields.forEach((field) => grid.append(buildField(field)));
+
+    // 每张卡片先给一行两栏的表头，下面的行与它对齐
+    const headRow = document.createElement('div');
+    headRow.className = 'field-row is-head';
+    const nameHead = document.createElement('span');
+    nameHead.className = 'field-head';
+    nameHead.textContent = '名称（模板里的文字）';
+    const valueHead = document.createElement('span');
+    valueHead.className = 'field-head';
+    valueHead.textContent = '内容';
+    headRow.append(nameHead, valueHead);
+    grid.append(headRow);
+
+    fields.forEach((field) => grid.append(buildFieldRow(field)));
 
     card.append(head, grid);
     fieldGroups.append(card);
   });
 }
 
-function buildField(field) {
-  const wrap = document.createElement('div');
-  wrap.className = `field kind-${field.kind}`;
+// 一行两栏：左栏是名称（能改模板文字的就给输入框，否则显示说明），右栏是内容。
+function buildFieldRow(field) {
+  const block = field.kind === 'textarea' || field.kind === 'image';
+  const row = document.createElement('div');
+  row.className = `field-row${block ? ' is-block' : ''}`;
 
-  const label = document.createElement('label');
-  label.className = 'field-label';
-  label.textContent = field.label;
-  const controlId = `field-${field.id}`;
-  label.htmlFor = controlId;
+  const nameCell = document.createElement('div');
+  nameCell.className = 'field-name';
 
+  if (field.nameField) {
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'field-input';
+    nameInput.id = `field-${field.nameField}`;
+    nameInput.value = suffixValues[field.nameField] ?? '';
+    nameInput.setAttribute('aria-label', `${field.label}：名称`);
+    nameInput.addEventListener('input', () => {
+      suffixValues[field.nameField] = nameInput.value;
+      markDirty();
+    });
+    nameCell.append(nameInput);
+  } else {
+    const caption = document.createElement('span');
+    caption.className = 'field-caption';
+    caption.textContent = field.label;
+    caption.title = field.label;
+    nameCell.append(caption);
+  }
+
+  const valueCell = document.createElement('div');
+  valueCell.className = 'field-value';
+  valueCell.append(buildValueControl(field));
+
+  if (field.hint && field.kind !== 'image') {
+    const hint = document.createElement('p');
+    hint.className = 'field-hint';
+    hint.textContent = field.hint;
+    valueCell.append(hint);
+  }
+
+  row.append(nameCell, valueCell);
+  return row;
+}
+
+function buildValueControl(field) {
   const value = suffixValues[field.id] ?? '';
 
   if (field.kind === 'image') {
@@ -576,26 +651,43 @@ function buildField(field) {
     }
 
     slot.append(thumb, fallback);
-
-    const actions = document.createElement('div');
-    actions.className = 'image-actions';
-
-    const pick = document.createElement('button');
-    pick.type = 'button';
-    pick.className = 'ghost-btn is-tiny';
-    pick.textContent = '更换图片';
-    pick.addEventListener('click', () => pickImage(field.id));
+    // 预览格本身就是换图入口，不再额外放「更换图片」按钮
+    slot.classList.add('is-pickable');
+    slot.setAttribute('role', 'button');
+    slot.setAttribute('tabindex', '0');
+    slot.title = '点击更换图片';
+    slot.addEventListener('click', () => pickImage(field.id));
+    slot.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        pickImage(field.id);
+      }
+    });
 
     const hint = document.createElement('span');
     hint.className = 'field-hint';
-    hint.textContent = field.hint || '选本地图片后自动内嵌';
+    hint.textContent = field.hint ? `${field.hint}，点图可换` : '点击图片更换，选本地图片后自动内嵌';
 
-    actions.append(pick, hint);
-    box.append(slot, actions);
-    wrap.append(label, box);
-    return wrap;
+    box.append(slot, hint);
+    return box;
   }
 
+  const control = buildInputControl(field, value);
+
+  if (field.kind === 'number' && field.unit) {
+    const row = document.createElement('div');
+    row.className = 'input-with-unit';
+    const unit = document.createElement('span');
+    unit.className = 'field-unit';
+    unit.textContent = field.unit;
+    row.append(control, unit);
+    return row;
+  }
+
+  return control;
+}
+
+function buildInputControl(field, value) {
   let control;
   if (field.kind === 'textarea') {
     control = document.createElement('textarea');
@@ -612,34 +704,15 @@ function buildField(field) {
       control.type = 'text';
     }
   }
-  control.id = controlId;
+  control.id = `field-${field.id}`;
   control.className = 'field-input';
   control.value = value;
+  control.setAttribute('aria-label', field.label);
   control.addEventListener('input', () => {
     suffixValues[field.id] = control.value;
     markDirty();
   });
-
-  if (field.kind === 'number' && field.unit) {
-    const row = document.createElement('div');
-    row.className = 'input-with-unit';
-    const unit = document.createElement('span');
-    unit.className = 'field-unit';
-    unit.textContent = field.unit;
-    row.append(control, unit);
-    wrap.append(label, row);
-  } else {
-    wrap.append(label, control);
-  }
-
-  if (field.hint) {
-    const hint = document.createElement('p');
-    hint.className = 'field-hint';
-    hint.textContent = field.hint;
-    wrap.append(hint);
-  }
-
-  return wrap;
+  return control;
 }
 
 async function pickImage(fieldId) {
@@ -928,6 +1001,7 @@ aboutOk.addEventListener('click', closeAbout);
 suffixBack.addEventListener('click', () => guardLeave(() => showToolsView()));
 logoBack.addEventListener('click', () => guardLeave(() => showToolsView()));
 pdfBack.addEventListener('click', () => guardLeave(() => showToolsView()));
+watermarkBack.addEventListener('click', () => guardLeave(() => showToolsView()));
 tabInsert.addEventListener('click', () => guardLeave(() => setSuffixTab('insert')));
 tabSettings.addEventListener('click', () => setSuffixTab('settings'));
 copyAllBtn.addEventListener('click', () => requestCopy([...suffixState.order]));

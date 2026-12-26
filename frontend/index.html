@@ -154,12 +154,16 @@
 
           <div class="tool-layout">
             <section class="preview-column">
-              <div class="preview-stage" id="logoStage">
+              <div class="preview-stage is-pickable" id="logoStage">
                 <canvas id="logoCanvas" class="preview-canvas" hidden></canvas>
                 <div class="stage-empty" id="logoStageEmpty">
                   <span class="stage-mark" aria-hidden="true">标</span>
                   <strong>还没有选择图片</strong>
-                  <small>点右侧「选择图片」，支持一次选多张</small>
+                  <small>点击这里选择图片，支持一次选多张</small>
+                </div>
+                <div class="stage-actions" id="logoStageActions" hidden>
+                  <button class="stage-action" id="logoCropToggle" type="button" title="在预览里拉框裁剪">裁剪</button>
+                  <button class="stage-action" id="logoClear" type="button" title="清空已选图片">清空</button>
                 </div>
               </div>
               <p class="stage-hint" id="logoStageHint">拖动预览里的 logo 可以直接改位置</p>
@@ -177,18 +181,6 @@
             </section>
 
             <aside class="panel-column">
-              <section class="tool-card">
-                <header class="tool-card-head">
-                  <h3>图片来源</h3>
-                  <span class="tool-chip">同参数批量</span>
-                </header>
-                <div class="tool-row">
-                  <button class="primary-btn is-small" id="logoPick" type="button">选择图片</button>
-                  <button class="ghost-btn" id="logoClear" type="button">清空</button>
-                </div>
-                <p class="tool-note">支持 PNG / JPG / WebP，可多选，导出时统一套用当前参数</p>
-              </section>
-
               <section class="tool-card">
                 <header class="tool-card-head">
                   <h3>Logo</h3>
@@ -209,22 +201,31 @@
                     <span>自定义</span>
                   </button>
                 </div>
-                <div class="tool-row">
-                  <button class="ghost-btn" id="logoUpload" type="button">上传自定义 logo</button>
-                  <p class="tool-note" id="logoCustomNote">上传后会记住，下次直接可用</p>
-                </div>
+                <p class="tool-note" id="logoCustomNote">点「自定义」上传自己的 logo，上传后会记住</p>
               </section>
 
-              <section class="tool-card">
+              <section class="tool-card" id="logoCropCard" hidden>
                 <header class="tool-card-head">
                   <h3>裁剪底图</h3>
                   <span class="tool-chip" id="logoCropChip">整图</span>
                 </header>
-                <div class="tool-row">
-                  <button class="ghost-btn" id="logoCropToggle" type="button">拉框裁剪</button>
-                  <button class="ghost-btn is-tiny" id="logoCropReset" type="button" hidden>重置裁剪</button>
+                <div class="crop-panel" id="logoCropPanel">
+                  <div class="segmented crop-aspects" id="logoCropAspect" role="group" aria-label="裁剪比例">
+                    <button class="segment is-active" data-aspect="free" type="button">自由</button>
+                    <button class="segment" data-aspect="4:3" type="button">4:3</button>
+                    <button class="segment" data-aspect="2:3" type="button">2:3</button>
+                    <button class="segment" data-aspect="16:9" type="button">16:9</button>
+                    <button class="segment" data-aspect="3:2" type="button">3:2</button>
+                    <button class="segment" data-aspect="3:4" type="button">3:4</button>
+                    <button class="segment" data-aspect="9:16" type="button">9:16</button>
+                  </div>
+                  <div class="tool-row">
+                    <button class="primary-btn is-small" id="logoCropApply" type="button">应用</button>
+                    <button class="ghost-btn" id="logoCropReset" type="button" hidden>重置</button>
+                    <button class="ghost-btn is-tiny" id="logoCropCancel" type="button">退出</button>
+                  </div>
+                  <p class="tool-note">选了比例就锁死裁剪框，四角缩放与拉框都不会拉变形</p>
                 </div>
-                <p class="tool-note">开启后直接在预览里拉框；批量导出时按同一相对比例套用到每张图，logo 以裁剪后的图为基准</p>
               </section>
 
               <section class="tool-card">
@@ -283,14 +284,15 @@
 
           <div class="tool-layout">
             <section class="preview-column">
-              <div class="preview-stage" id="pdfStage">
+              <div class="preview-stage is-pickable" id="pdfStage">
                 <canvas id="pdfCanvas" class="preview-canvas" hidden></canvas>
                 <div class="stage-empty" id="pdfStageEmpty">
                   <span class="stage-mark" aria-hidden="true">页</span>
                   <strong>还没有选择 PDF</strong>
-                  <small>点右侧「选择 PDF」，较大的文件会显示读取进度</small>
+                  <small>点击这里选择 PDF，较大的文件会显示读取进度</small>
                 </div>
               </div>
+              <p class="stage-hint" id="pdfFileNote">点击预览区选择 PDF，选好后自动读取页数并预览第一页</p>
               <div class="pdf-pager" id="pdfPager" hidden>
                 <button class="ghost-btn is-tiny" id="pdfPrev" type="button">‹ 上一页</button>
                 <span class="pager-text" id="pdfPageText">1 / 1</span>
@@ -311,52 +313,43 @@
             <aside class="panel-column">
               <section class="tool-card">
                 <header class="tool-card-head">
-                  <h3>PDF 文件</h3>
-                  <span class="tool-chip">单个文件</span>
-                </header>
-                <div class="tool-row">
-                  <button class="primary-btn is-small" id="pdfPick" type="button">选择 PDF</button>
-                </div>
-                <p class="tool-note" id="pdfFileNote">选择后自动读取页数并预览第一页</p>
-              </section>
-
-              <section class="tool-card">
-                <header class="tool-card-head">
                   <h3>水印</h3>
                   <label class="switch">
                     <input id="wmEnabled" type="checkbox" />
                     <span>启用</span>
                   </label>
                 </header>
-                <label class="tool-field">
-                  <span>文字</span>
-                  <input class="field-input" id="wmText" type="text" placeholder="留空则不画水印" />
-                </label>
-                <div class="slider-row">
-                  <label class="slider-label" for="wmSize">字号</label>
-                  <input class="slider" id="wmSize" type="range" min="10" max="80" step="1" />
-                  <span class="slider-value" id="wmSizeValue">30</span>
-                </div>
-                <div class="slider-row">
-                  <label class="slider-label" for="wmGap">间距</label>
-                  <input class="slider" id="wmGap" type="range" min="0" max="400" step="10" />
-                  <span class="slider-value" id="wmGapValue">140</span>
-                </div>
-                <div class="slider-row">
-                  <label class="slider-label" for="wmOpacity">透明度</label>
-                  <input class="slider" id="wmOpacity" type="range" min="2" max="90" step="1" />
-                  <span class="slider-value" id="wmOpacityValue">16%</span>
-                </div>
-                <div class="slider-row">
-                  <label class="slider-label" for="wmAngle">角度</label>
-                  <input class="slider" id="wmAngle" type="range" min="-80" max="80" step="1" />
-                  <span class="slider-value" id="wmAngleValue">-30°</span>
-                </div>
-                <div class="tool-row is-spread">
-                  <span class="tool-label">颜色</span>
-                  <div class="color-row">
-                    <input class="color-input" id="wmColor" type="color" />
-                    <span class="color-value" id="wmColorValue">#8b5f59</span>
+                <div class="tool-params" id="wmParams">
+                  <label class="tool-field">
+                    <span>文字</span>
+                    <input class="field-input" id="wmText" type="text" placeholder="留空则不画水印" />
+                  </label>
+                  <div class="slider-row">
+                    <label class="slider-label" for="wmSize">字号</label>
+                    <input class="slider" id="wmSize" type="range" min="10" max="80" step="1" />
+                    <span class="slider-value" id="wmSizeValue">30</span>
+                  </div>
+                  <div class="slider-row">
+                    <label class="slider-label" for="wmGap">间距</label>
+                    <input class="slider" id="wmGap" type="range" min="0" max="400" step="10" />
+                    <span class="slider-value" id="wmGapValue">140</span>
+                  </div>
+                  <div class="slider-row">
+                    <label class="slider-label" for="wmOpacity">透明度</label>
+                    <input class="slider" id="wmOpacity" type="range" min="2" max="90" step="1" />
+                    <span class="slider-value" id="wmOpacityValue">16%</span>
+                  </div>
+                  <div class="slider-row">
+                    <label class="slider-label" for="wmAngle">角度</label>
+                    <input class="slider" id="wmAngle" type="range" min="-80" max="80" step="1" />
+                    <span class="slider-value" id="wmAngleValue">-30°</span>
+                  </div>
+                  <div class="tool-row is-spread">
+                    <span class="tool-label">颜色</span>
+                    <div class="color-row">
+                      <input class="color-input" id="wmColor" type="color" />
+                      <span class="color-value" id="wmColorValue">#8b5f59</span>
+                    </div>
                   </div>
                 </div>
                 <p class="tool-note">水印为斜向平铺文字，参数以 1080px 输出宽度为基准等比缩放</p>
@@ -375,7 +368,8 @@
             <div class="footer-group">
               <label class="slider-label" for="pdfWidth">宽度</label>
               <input class="slider" id="pdfWidth" type="range" min="480" max="2400" step="20" />
-              <span class="slider-value" id="pdfWidthValue">1080px</span>
+              <input class="width-input" id="pdfWidthNumber" type="number" min="480" max="2400" step="10" inputmode="numeric" aria-label="输出宽度（像素）" />
+              <span class="slider-value">px</span>
             </div>
             <div class="footer-group">
               <span class="tool-label">格式</span>
@@ -401,6 +395,124 @@
             <div class="progress is-footer" id="pdfProgress" hidden>
               <div class="progress-track"><i class="progress-fill" id="pdfProgressFill"></i></div>
               <span class="progress-text" id="pdfProgressText">准备中…</span>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" id="watermarkView" aria-label="图片加水印" hidden>
+          <header class="content-head">
+            <div class="head-text">
+              <button class="back-btn" id="wtBack" type="button">‹ 工具列表</button>
+              <h2>图片加水印</h2>
+              <p>单张或多张批量平铺文字水印，字号与间距按图片宽度自动缩放</p>
+            </div>
+            <span class="count-chip" id="wtCountChip"><b>0</b> 张待处理</span>
+          </header>
+
+          <div class="tool-layout">
+            <section class="preview-column">
+              <div class="preview-stage is-pickable" id="wtStage">
+                <canvas id="wtCanvas" class="preview-canvas" hidden></canvas>
+                <div class="stage-empty" id="wtStageEmpty">
+                  <span class="stage-mark" aria-hidden="true">水</span>
+                  <strong>还没有选择图片</strong>
+                  <small>点击这里选择图片，支持一次选多张</small>
+                </div>
+                <div class="stage-actions" id="wtStageActions" hidden>
+                  <button class="stage-action" id="wtClear" type="button" title="清空已选图片">清空</button>
+                </div>
+              </div>
+              <p class="stage-hint" id="wtStageHint">点击预览区选择图片，点下面的缩略图可切换预览</p>
+              <div class="thumb-strip" id="wtThumbs" hidden></div>
+              <section class="tool-card result-card" id="wtResultCard" hidden>
+                <header class="tool-card-head">
+                  <h3>导出结果</h3>
+                  <div class="result-actions">
+                    <span class="tool-chip" id="wtResultChip">0 个文件</span>
+                    <button class="ghost-btn is-tiny" id="wtOpenDir" type="button">打开输出目录</button>
+                  </div>
+                </header>
+                <ul class="result-list" id="wtResults"></ul>
+              </section>
+            </section>
+
+            <aside class="panel-column">
+              <section class="tool-card">
+                <header class="tool-card-head">
+                  <h3>水印</h3>
+                  <label class="switch">
+                    <input id="wtEnabled" type="checkbox" />
+                    <span>启用</span>
+                  </label>
+                </header>
+                <div class="tool-params" id="wtParams">
+                  <label class="tool-field">
+                    <span>文字</span>
+                    <input class="field-input" id="wtText" type="text" placeholder="留空则不画水印" />
+                  </label>
+                  <div class="slider-row">
+                    <label class="slider-label" for="wtSize">字号</label>
+                    <input class="slider" id="wtSize" type="range" min="10" max="80" step="1" />
+                    <span class="slider-value" id="wtSizeValue">30</span>
+                  </div>
+                  <div class="slider-row">
+                    <label class="slider-label" for="wtGapX">横距</label>
+                    <input class="slider" id="wtGapX" type="range" min="0" max="400" step="5" />
+                    <span class="slider-value" id="wtGapXValue">140</span>
+                  </div>
+                  <div class="slider-row">
+                    <label class="slider-label" for="wtGapY">纵距</label>
+                    <input class="slider" id="wtGapY" type="range" min="0" max="400" step="5" />
+                    <span class="slider-value" id="wtGapYValue">140</span>
+                  </div>
+                  <div class="slider-row">
+                    <label class="slider-label" for="wtOpacity">透明度</label>
+                    <input class="slider" id="wtOpacity" type="range" min="2" max="90" step="1" />
+                    <span class="slider-value" id="wtOpacityValue">16%</span>
+                  </div>
+                  <div class="slider-row">
+                    <label class="slider-label" for="wtAngle">角度</label>
+                    <input class="slider" id="wtAngle" type="range" min="-80" max="80" step="1" />
+                    <span class="slider-value" id="wtAngleValue">-30°</span>
+                  </div>
+                  <div class="tool-row is-spread">
+                    <span class="tool-label">颜色</span>
+                    <div class="color-row">
+                      <input class="color-input" id="wtColor" type="color" />
+                      <span class="color-value" id="wtColorValue">#8b5f59</span>
+                    </div>
+                  </div>
+                </div>
+                <p class="tool-note">斜向平铺文字水印，字号与横纵间距以 1080px 图片宽度为基准等比缩放；关掉开关就只转格式</p>
+              </section>
+            </aside>
+          </div>
+
+          <section class="tool-footer" aria-label="输出设置">
+            <div class="footer-group">
+              <span class="tool-label">格式</span>
+              <div class="segmented" id="wtFormat">
+                <button class="segment is-active" data-format="png" type="button">PNG</button>
+                <button class="segment" data-format="jpg" type="button">JPG</button>
+              </div>
+            </div>
+            <div class="footer-group" id="wtQualityRow" hidden>
+              <label class="slider-label" for="wtQuality">质量</label>
+              <input class="slider" id="wtQuality" type="range" min="40" max="100" step="1" />
+              <span class="slider-value" id="wtQualityValue">92</span>
+            </div>
+            <div class="footer-group is-grow">
+              <span class="path-label">输出目录</span>
+              <span class="path-value" id="wtOutDir">—</span>
+              <button class="ghost-btn is-tiny" id="wtOutPick" type="button">更改</button>
+            </div>
+            <div class="footer-actions">
+              <button class="ghost-btn" id="wtCancel" type="button" hidden>取消</button>
+              <button class="primary-btn is-small" id="wtExport" type="button" disabled>开始导出</button>
+            </div>
+            <div class="progress is-footer" id="wtProgress" hidden>
+              <div class="progress-track"><i class="progress-fill" id="wtProgressFill"></i></div>
+              <span class="progress-text" id="wtProgressText">准备中…</span>
             </div>
           </section>
         </section>

@@ -22,6 +22,10 @@ export function GetImageLogoSettings() {
   return window['go']['main']['App']['GetImageLogoSettings']();
 }
 
+export function GetImageWatermarkSettings() {
+  return window['go']['main']['App']['GetImageWatermarkSettings']();
+}
+
 export function GetPDFToolSettings() {
   return window['go']['main']['App']['GetPDFToolSettings']();
 }
@@ -62,12 +66,20 @@ export function PickSuffixImage() {
   return window['go']['main']['App']['PickSuffixImage']();
 }
 
+export function PickWatermarkImages() {
+  return window['go']['main']['App']['PickWatermarkImages']();
+}
+
 export function ResetSuffixFields() {
   return window['go']['main']['App']['ResetSuffixFields']();
 }
 
 export function SaveImageLogoSettings(arg1) {
   return window['go']['main']['App']['SaveImageLogoSettings'](arg1);
+}
+
+export function SaveImageWatermarkSettings(arg1) {
+  return window['go']['main']['App']['SaveImageWatermarkSettings'](arg1);
 }
 
 export function SavePDFToolSettings(arg1) {

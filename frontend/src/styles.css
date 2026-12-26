@@ -1310,36 +1310,60 @@ html.is-collapsed .side-btn {
 .field-grid {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
-.field {
+/* 一行两栏：左「名称」（模板里那段文字），右「内容」 */
+.field-row {
   display: grid;
-  grid-template-columns: 116px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   align-items: center;
-  column-gap: 16px;
-  row-gap: 5px;
+  column-gap: 14px;
+  row-gap: 6px;
   min-width: 0;
 }
 
-.field.kind-textarea {
+.field-row.is-block {
   align-items: start;
 }
 
-.field.kind-textarea .field-label {
-  padding-top: 9px;
+.field-row.is-head {
+  padding-bottom: 2px;
 }
 
-.field-label {
-  grid-column: 1;
-  font-size: 12px;
-  letter-spacing: 0.4px;
-  text-align: right;
+.field-head {
+  font-size: 10px;
+  letter-spacing: 1px;
   color: var(--ink-faint);
 }
 
+.field-name,
+.field-value {
+  min-width: 0;
+}
+
+.field-value {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field-caption {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  font-size: 12px;
+  letter-spacing: 0.4px;
+  color: var(--ink-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .field-input {
-  grid-column: 2;
   width: 100%;
   padding: 9px 12px;
   border: 1px solid var(--line);
@@ -1384,7 +1408,6 @@ textarea.field-input {
 }
 
 .input-with-unit {
-  grid-column: 2;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -1408,7 +1431,6 @@ textarea.field-input {
 }
 
 .field-hint {
-  grid-column: 2;
   margin: 0;
   font-size: 10.5px;
   line-height: 1.6;
@@ -1417,7 +1439,6 @@ textarea.field-input {
 }
 
 .image-field {
-  grid-column: 2;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1448,12 +1469,17 @@ textarea.field-input {
   color: var(--ink-faint);
 }
 
-.image-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  min-width: 0;
+/* 图片字段的预览格就是换图入口 */
+.image-slot.is-pickable {
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.image-slot.is-pickable:hover,
+.image-slot.is-pickable:focus-visible {
+  border-color: var(--line-strong);
+  background: var(--surface-3);
+  outline: none;
 }
 
 /* ---------- 公众号尾缀：底部保存栏 ---------- */
@@ -1528,8 +1554,8 @@ textarea.field-input {
 }
 
 @media (max-width: 720px) {
-  .field {
-    grid-template-columns: 92px minmax(0, 1fr);
+  .field-row {
+    grid-template-columns: minmax(0, 93px) minmax(0, 1fr);
   }
 }
 /* ---------- 工具模块通用布局 ---------- */
@@ -1573,12 +1599,70 @@ textarea.field-input {
   touch-action: none;
 }
 
+/* 预览区本身就是选图 / 选文件入口 */
+.preview-stage.is-pickable {
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.preview-stage.is-pickable:hover {
+  border-color: var(--line-strong);
+}
+
+.preview-stage.is-pickable:hover .stage-empty {
+  border-color: var(--accent-mid);
+}
+
+/* 裁剪态才铺开比例与操作 */
+.crop-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 功能参数成组，启用时才显示 */
+.tool-params {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 #logoCanvas {
   cursor: grab;
 }
 
 #logoCanvas.is-dragging {
   cursor: grabbing;
+}
+
+/* 贴在预览区角上的轻量操作（清空、裁剪等） */
+.stage-actions {
+  position: absolute;
+  right: 22px;
+  bottom: 22px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+}
+
+.stage-action {
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(var(--surface-rgb), 0.94);
+  color: var(--ink-faint);
+  font-family: inherit;
+  font-size: 11.5px;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  box-shadow: 0 10px 20px -16px rgba(150, 100, 92, 0.9);
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+
+.stage-action:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-0);
+  color: var(--brand);
 }
 
 .stage-empty {
@@ -1935,6 +2019,32 @@ textarea.field-input {
   font-size: 11px;
   letter-spacing: 0.3px;
   color: var(--ink-faint);
+}
+
+/* 数字输入框：和滑块一起改同一个值 */
+.width-input {
+  flex: none;
+  width: 74px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 12px;
+  text-align: right;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.width-input:hover {
+  border-color: var(--line-strong);
+}
+
+.width-input:focus {
+  outline: none;
+  border-color: var(--line-strong);
+  background: var(--surface-0);
+  box-shadow: 0 0 0 3px rgba(240, 182, 178, 0.24);
 }
 
 .segmented {
@@ -2447,4 +2557,14 @@ textarea.field-input {
 
 #logoCanvas.is-crop-adjust {
   cursor: move;
+}
+
+/* 裁剪比例选择：卡片里放得下就一行，放不下自动换行 */
+.crop-aspects {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.crop-aspects .segment {
+  padding: 6px 10px;
 }

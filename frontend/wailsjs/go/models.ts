@@ -142,6 +142,7 @@ export namespace main {
 	    hint?: string;
 	    unit?: string;
 	    value: string;
+	    nameField?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new FieldDef(source);
@@ -157,6 +158,7 @@ export namespace main {
 	        this.hint = source["hint"];
 	        this.unit = source["unit"];
 	        this.value = source["value"];
+	        this.nameField = source["nameField"];
 	    }
 	}
 	export class FieldGroup {
@@ -180,6 +182,7 @@ export namespace main {
 	    x: number;
 	    y: number;
 	    crop: CropRect;
+	    cropAspect: string;
 	    format: string;
 	    quality: number;
 	    outputDir: string;
@@ -196,6 +199,7 @@ export namespace main {
 	        this.x = source["x"];
 	        this.y = source["y"];
 	        this.crop = this.convertValues(source["crop"], CropRect);
+	        this.cropAspect = source["cropAspect"];
 	        this.format = source["format"];
 	        this.quality = source["quality"];
 	        this.outputDir = source["outputDir"];
@@ -218,6 +222,38 @@ export namespace main {
 		    }
 		    return a;
 		}
+	}
+	export class ImageWatermarkSettings {
+	    enabled: boolean;
+	    text: string;
+	    fontSize: number;
+	    gapX: number;
+	    gapY: number;
+	    opacity: number;
+	    angle: number;
+	    color: string;
+	    format: string;
+	    quality: number;
+	    outputDir: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ImageWatermarkSettings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.text = source["text"];
+	        this.fontSize = source["fontSize"];
+	        this.gapX = source["gapX"];
+	        this.gapY = source["gapY"];
+	        this.opacity = source["opacity"];
+	        this.angle = source["angle"];
+	        this.color = source["color"];
+	        this.format = source["format"];
+	        this.quality = source["quality"];
+	        this.outputDir = source["outputDir"];
+	    }
 	}
 	export class Segment {
 	    id: string;

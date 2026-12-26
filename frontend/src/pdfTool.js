@@ -9,6 +9,10 @@ const STANDARD_FONT_URL = 'vendor/pdfjs/standard_fonts/';
 // 长图分块上限：单张长图太高会超出 canvas 上限，超过就自动拆成多张。
 const MAX_CHUNK_HEIGHT = 20000;
 
+// 输出宽度的可用区间，滑块与数字输入框共用。
+const WIDTH_MIN = 480;
+const WIDTH_MAX = 2400;
+
 const settings = {
   watermark: {
     enabled: true,
@@ -403,6 +407,22 @@ async function exportImages() {
 
 /* ---------- 参数同步 ---------- */
 
+// 宽度既可以用滑块拖，也可以直接输入像素值；两边都夹在合理区间内。
+function clampWidth(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) {
+    return settings.width;
+  }
+  return Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, Math.round(number)));
+}
+
+function applyWidth(value) {
+  settings.width = clampWidth(value);
+  dom.widthInput.value = String(settings.width);
+  dom.widthNumber.value = String(settings.width);
+  persist();
+}
+
 function syncControls() {
   const wm = settings.watermark;
   dom.wmEnabled.checked = wm.enabled;
@@ -417,10 +437,11 @@ function syncControls() {
   dom.wmAngleValue.textContent = `${Math.round(wm.angle)}°`;
   dom.wmColor.value = wm.color;
   dom.wmColorValue.textContent = wm.color;
-  dom.wmText.disabled = !wm.enabled;
+  // 没启用就不铺开水印的一堆参数
+  dom.wmParams.hidden = !wm.enabled;
 
   dom.widthInput.value = String(settings.width);
-  dom.widthValue.textContent = `${settings.width}px`;
+  dom.widthNumber.value = String(settings.width);
   dom.qualityInput.value = String(settings.quality);
   dom.qualityValue.textContent = String(settings.quality);
   dom.qualityRow.hidden = settings.format !== 'jpg';
@@ -461,7 +482,8 @@ async function pickOutputDir() {
 /* ---------- 初始化 ---------- */
 
 function bindEvents() {
-  dom.pickBtn.addEventListener('click', pickPdf);
+  // 预览区本身就是选文件入口：空态点它选 PDF，已有文件点它换一份
+  dom.stage.addEventListener('click', pickPdf);
   dom.prevBtn.addEventListener('click', () => goPage(-1));
   dom.nextBtn.addEventListener('click', () => goPage(1));
   dom.exportBtn.addEventListener('click', exportImages);
@@ -520,9 +542,26 @@ function bindEvents() {
   });
 
   dom.widthInput.addEventListener('input', () => {
-    settings.width = Number(dom.widthInput.value);
-    syncControls();
+    applyWidth(dom.widthInput.value);
+  });
+
+  // 输入过程中只要数值合法就跟着走，失焦时再把越界值夹回来
+  dom.widthNumber.addEventListener('input', () => {
+    const value = Number(dom.widthNumber.value);
+    if (!dom.widthNumber.value || !Number.isFinite(value) || value < WIDTH_MIN || value > WIDTH_MAX) {
+      return;
+    }
+    settings.width = Math.round(value);
+    dom.widthInput.value = String(settings.width);
     persist();
+  });
+
+  dom.widthNumber.addEventListener('change', () => {
+    applyWidth(dom.widthNumber.value);
+  });
+
+  dom.widthNumber.addEventListener('blur', () => {
+    applyWidth(dom.widthNumber.value);
   });
 
   dom.qualityInput.addEventListener('input', () => {
@@ -581,10 +620,10 @@ export async function initPdfToolView() {
   dom.pageText = document.getElementById('pdfPageText');
   dom.prevBtn = document.getElementById('pdfPrev');
   dom.nextBtn = document.getElementById('pdfNext');
-  dom.pickBtn = document.getElementById('pdfPick');
   dom.fileNote = document.getElementById('pdfFileNote');
   dom.pageChip = document.getElementById('pdfPageChip');
   dom.wmEnabled = document.getElementById('wmEnabled');
+  dom.wmParams = document.getElementById('wmParams');
   dom.wmText = document.getElementById('wmText');
   dom.wmSize = document.getElementById('wmSize');
   dom.wmSizeValue = document.getElementById('wmSizeValue');
@@ -598,7 +637,7 @@ export async function initPdfToolView() {
   dom.wmColorValue = document.getElementById('wmColorValue');
   dom.modeGroup = document.getElementById('pdfMode');
   dom.widthInput = document.getElementById('pdfWidth');
-  dom.widthValue = document.getElementById('pdfWidthValue');
+  dom.widthNumber = document.getElementById('pdfWidthNumber');
   dom.formatGroup = document.getElementById('pdfFormat');
   dom.qualityRow = document.getElementById('pdfQualityRow');
   dom.qualityInput = document.getElementById('pdfQuality');

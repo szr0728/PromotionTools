@@ -12,6 +12,8 @@ export function GetCatalog():Promise<main.Catalog>;
 
 export function GetImageLogoSettings():Promise<main.ImageLogoSettings>;
 
+export function GetImageWatermarkSettings():Promise<main.ImageWatermarkSettings>;
+
 export function GetPDFToolSettings():Promise<main.PDFToolSettings>;
 
 export function GetSuffixSettings():Promise<main.SuffixState>;
@@ -32,9 +34,13 @@ export function PickPDFFile():Promise<main.PickedPDF>;
 
 export function PickSuffixImage():Promise<string>;
 
+export function PickWatermarkImages():Promise<Array<main.PickedImage>>;
+
 export function ResetSuffixFields():Promise<Record<string, string>>;
 
 export function SaveImageLogoSettings(arg1:main.ImageLogoSettings):Promise<main.ImageLogoSettings>;
+
+export function SaveImageWatermarkSettings(arg1:main.ImageWatermarkSettings):Promise<main.ImageWatermarkSettings>;
 
 export function SavePDFToolSettings(arg1:main.PDFToolSettings):Promise<main.PDFToolSettings>;
 
